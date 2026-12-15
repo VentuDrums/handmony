@@ -36,7 +36,7 @@ export function summarize(samples, hand, expected) {
 
 export function buildExport(samples, meta) {
   return {
-    app: 'acordes-con-las-manos',
+    app: 'handmony',
     format: 1,
     createdAt: new Date().toISOString(),
     thresholds: { finger: FINGER_EXTENDED_RATIO, thumb: THUMB_OUT_RATIO },

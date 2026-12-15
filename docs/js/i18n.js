@@ -2,7 +2,7 @@
 
 const STRINGS = {
   es: {
-    title: 'Acordes con las manos',
+    title: 'Handmony',
     start: 'Empezar',
     loadingModel: 'Cargando el modelo de manos…',
     askingCamera: 'Pidiendo permiso para usar la cámara…',

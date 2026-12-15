@@ -1,4 +1,4 @@
-# Acordes con las manos
+# Handmony
 
 Sinte de acompañamiento que se toca con gestos de las manos delante de la cámara. La mano izquierda elige el acorde y la derecha, cómo suena. Proyecto del máster de IA aplicada a la educación.
 

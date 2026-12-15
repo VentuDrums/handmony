@@ -1,4 +1,4 @@
-# Plan: Acordes con las manos
+# Plan: Handmony
 
 Sinte de acompañamiento que se toca con gestos delante de la webcam. Proyecto para el máster de IA aplicada a la educación, abierto a cualquiera que quiera usarlo.
 

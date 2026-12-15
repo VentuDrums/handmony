@@ -5,6 +5,7 @@ import { METERS } from './music/timing.js';
 import { ASSIGNABLE } from './hands/gestures.js';
 import { SOUNDS, BASS_SOUNDS } from './audio/instruments.js';
 
+// Nombre anterior de la app: no cambiar, o se pierden los ajustes ya guardados.
 const STORAGE_KEY = 'acordes-con-las-manos:ajustes';
 
 // Tabla gesto → patrón por defecto de cada compás: los patrones del compás en orden (y se repiten

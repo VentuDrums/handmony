@@ -9,6 +9,7 @@
 import { PATTERNS, registerPatterns } from './patterns.js';
 import { METERS, PPQ, unitsPerQuarter } from './timing.js';
 
+// Nombre anterior de la app: no cambiar, o se pierden los patrones ya guardados.
 const STORAGE_KEY = 'acordes-con-las-manos:patrones-v2';
 // Formato de la fase 5 (rejilla fija). No se modifica: así la versión anterior de la app sigue
 // encontrando los patrones que tenía.
