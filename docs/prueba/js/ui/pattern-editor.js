@@ -3,10 +3,17 @@ import { t } from '../i18n.js';
 import { PATTERNS, patternsFor } from '../music/patterns.js';
 import { METERS } from '../music/timing.js';
 import {
-  ROWS, SUBDIVISIONS, toEditable, emptyPattern, savePatterns, patternLabel, setSubdivision,
+  ROWS, SUBDIVISIONS, cellPositions, toEditable, emptyPattern, savePatterns, patternLabel, setSubdivision,
 } from '../music/custom-patterns.js';
 
 const $ = (sel) => document.querySelector(sel);
+// Grupos de filas tal como se ven: en cada uno, arriba lo agudo y abajo lo grave, como en el
+// pentagrama. Las de la escala, que se usan menos, van al final.
+const GROUPS = ['chord', 'arp', 'bass', 'scale', 'scaleLow'].map((group) => {
+  const rows = ROWS.filter((r) => r.group === group).map((r) => r.id);
+  return { group, rows: group === 'chord' ? rows : rows.reverse(), foldable: group.startsWith('scale') };
+});
+const DELETE_CONFIRM_MS = 3000;
 const PREVIEW_CHORDS = {
   maj: { root: 0, quality: 'maj', name: 'Do' },
   min: { root: 0, quality: 'min', name: 'Dom' },
@@ -21,11 +28,15 @@ function options(entries, selected) {
 const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // settings y patterns se modifican aquí. onChange(): ajustes o patrones cambiados.
-// preview(id, chord) empieza a sonar un patrón en bucle; stopPreview() para.
-export function initPatternEditor({ settings, patterns, onChange, preview, stopPreview }) {
+// preview(id, chord) empieza a sonar un patrón en bucle; stopPreview() para; position() dice por qué
+// unidad del compás va.
+export function initPatternEditor({ settings, patterns, onChange, preview, stopPreview, position }) {
   const dialog = $('#editorDialog');
   let selected = null; // id del patrón que se ve en la rejilla
   let previewing = false;
+  let chord = 'maj';
+  let confirming = null; // borrar pide un segundo toque
+  const unfolded = new Set(); // grupos de la escala desplegados a mano
 
   const custom = () => patterns.find((p) => p.id === selected) ?? null;
 
@@ -34,7 +45,7 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
       selected = patternsFor(settings.meter).find((id) => !PATTERNS[id].sustain);
     }
     render();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
 
   function renderPatternList() {
@@ -46,45 +57,69 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
     $('#edMeter').innerHTML = options(Object.keys(METERS).map((m) => [m, m]), settings.meter);
     renderPatternList();
     const editable = custom();
-    $('#edDelete').disabled = !editable;
+    stopConfirming();
+    $('#edDelete').hidden = !editable;
+    $('#edDuplicate').textContent = t(editable ? 'duplicateOwn' : 'duplicatePattern');
+    $('#edDuplicate').classList.toggle('primary', !editable);
     $('#edReadonlyHint').hidden = Boolean(editable);
-    $('#edOptions').hidden = !editable;
+    $('#edNameField').hidden = !editable;
+    $('#edLength').hidden = !editable;
+    document.querySelectorAll('[data-ed-chord]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.edChord === chord));
     if (editable) {
       $('#edName').value = editable.name;
       document.querySelectorAll('[data-ed-legato]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.edLegato === String(editable.legato)));
     }
     renderGrid();
-    $('#edPlay').textContent = previewing ? `⏹ ${t('stop')}` : `▶ ${t('listen')}`;
+    $('#edPlay').textContent = t(previewing ? 'stop' : 'listen');
+    $('#edPlay').classList.toggle('playing', previewing);
   }
 
-  // Rejilla: una fila por tipo de nota y una columna por pulso, partida en las casillas de su
-  // subdivisión. Las filas se agrupan: acorde, notas del acorde, bajo, escala y escala en el bajo.
+  // Rejilla: una fila por tipo de nota, de aguda a grave, y una columna por pulso, partida en las
+  // casillas de su subdivisión. Las filas de la escala están plegadas mientras no se usan.
   function renderGrid() {
     const editable = custom();
     const source = editable ?? toEditable(selected, '');
-    const { beat } = METERS[settings.meter];
-    const compound = METERS[settings.meter].compound;
+    const { beat, compound } = METERS[settings.meter];
+    const beats = source.subdivisions.length;
     const subOptions = (b) => options(SUBDIVISIONS.map((n) => [n, t(`sub${compound ? 'C' : 'S'}_${n}`)]), source.subdivisions[b]);
-    const head = source.subdivisions.map((_, b) => `<th scope="col" class="beat-head">
+    const head = source.subdivisions.map((_, b) => `<th scope="col" class="beat-head"><div class="beat-title">
         <span class="beat-number">${b + 1}</span>
         <select data-subdiv="${b}" aria-label="${t('subdivisionOf', { n: b + 1 })}"${editable ? '' : ' disabled'}>${subOptions(b)}</select>
-      </th>`).join('');
-    let group = null;
-    const rows = ROWS.map((row) => {
-      const title = row.group !== group ? `<tr class="group-title group-${row.group}"><th colspan="${source.subdivisions.length + 1}">${t(`group_${row.group}`)}</th></tr>` : '';
-      group = row.group;
-      const beats = source.subdivisions.map((sub, b) => {
-        const cells = Array.from({ length: sub }, (_, i) => {
+      </div></th>`).join('');
+    const rows = GROUPS.map(({ group, rows: ids, foldable }) => {
+      const used = ids.some((id) => Object.keys(source.cells[id] ?? {}).length);
+      const open = !foldable || used || unfolded.has(group);
+      const toggle = foldable ? `<tr class="group-toggle"><th colspan="${beats + 1}"><button data-group="${group}" aria-expanded="${open}"${used ? ' disabled' : ''}>${t(`group_${group}`)}</button></th></tr>` : '';
+      return toggle + ids.map((id, n) => {
+        const cells = source.subdivisions.map((sub, b) => `<td><div class="beat-cells">${Array.from({ length: sub }, (_, i) => {
           const unit = b * beat + i * (beat / sub);
-          const on = Boolean(source.cells[row.id]?.[unit]);
-          const label = `${t(`group_${row.group}`)} · ${t(`row_${row.id}`)}, ${t('beatPart', { beat: b + 1, part: i + 1 })}`;
-          return `<button class="cell${on ? ' on' : ''}" data-row="${row.id}" data-unit="${unit}" aria-pressed="${on}" aria-label="${label}"${editable ? '' : ' disabled'}></button>`;
-        }).join('');
-        return `<td class="beat"><div class="beat-cells">${cells}</div></td>`;
+          const on = Boolean(source.cells[id]?.[unit]);
+          const label = `${t(`group_${group}`)} · ${t(`row_${id}`)}, ${t('beatPart', { beat: b + 1, part: i + 1 })}`;
+          return `<button class="cell${on ? ' on' : ''}" data-row="${id}" data-unit="${unit}" aria-pressed="${on}" aria-label="${label}"${editable ? '' : ' disabled'}></button>`;
+        }).join('')}</div></td>`).join('');
+        return `<tr class="group-${group}${n || foldable ? '' : ' group-start'}"${open ? '' : ' hidden'}><th scope="row">${t(`row_${id}`)}</th>${cells}</tr>`;
       }).join('');
-      return `${title}<tr class="group-${row.group}"><th scope="row">${t(`row_${row.id}`)}</th>${beats}</tr>`;
     }).join('');
-    $('#edGrid').innerHTML = `<thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody>`;
+    const grid = $('#edGrid');
+    grid.style.setProperty('--beats', beats);
+    grid.style.setProperty('--most', Math.max(...source.subdivisions));
+    grid.innerHTML = `<thead><tr><th class="corner"></th>${head}</tr></thead><tbody>${rows}</tbody>`;
+    columns = cellPositions({ meter: settings.meter, subdivisions: source.subdivisions });
+    current = null;
+  }
+
+  // Mientras suena, la columna que toca se enciende.
+  let columns = [];
+  let current = null;
+  function followPlayback() {
+    const at = previewing ? position() : null;
+    const unit = at === null ? null : columns.findLast((u) => u <= at) ?? null;
+    if (unit !== current) {
+      document.querySelectorAll('#edGrid .cell.now').forEach((c) => c.classList.remove('now'));
+      if (unit !== null) document.querySelectorAll(`#edGrid [data-unit="${unit}"]`).forEach((c) => c.classList.add('now'));
+      current = unit;
+    }
+    if (previewing) requestAnimationFrame(followPlayback);
   }
 
   function changed() {
@@ -100,8 +135,9 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
   }
 
   function startPreview() {
+    if (!previewing) requestAnimationFrame(followPlayback);
     previewing = true;
-    preview(selected, PREVIEW_CHORDS[$('#edChord').value]);
+    preview(selected, PREVIEW_CHORDS[chord]);
   }
 
   function endPreview() {
@@ -110,7 +146,14 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
     stopPreview();
   }
 
-  $('#edChord').innerHTML = options(Object.entries(PREVIEW_CHORDS).map(([id, c]) => [id, c.name]), 'maj');
+  function stopConfirming() {
+    clearTimeout(confirming);
+    confirming = null;
+    $('#edDelete').textContent = t('deletePattern');
+    $('#edDelete').classList.remove('confirm');
+  }
+
+  $('#edChord').innerHTML = ['maj', 'min', '7'].map((id) => `<button data-ed-chord="${id}">${PREVIEW_CHORDS[id].name}</button>`).join('');
   $('#edMeter').addEventListener('change', (e) => {
     settings.meter = e.target.value;
     selected = null;
@@ -133,6 +176,12 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
     changed();
   });
   $('#edDelete').addEventListener('click', () => {
+    if (!confirming) {
+      $('#edDelete').textContent = t('deleteConfirm');
+      $('#edDelete').classList.add('confirm');
+      confirming = setTimeout(stopConfirming, DELETE_CONFIRM_MS);
+      return;
+    }
     const id = selected;
     patterns.splice(patterns.findIndex((p) => p.id === id), 1);
     // Los gestos que tocaban este patrón vuelven al bloque sostenido.
@@ -209,6 +258,13 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
   document.addEventListener('pointercancel', endBrush);
   // Teclado (Intro o espacio sobre una casilla): enciende o apaga esa casilla.
   $('#edGrid').addEventListener('click', (e) => {
+    const group = e.target.closest('[data-group]')?.dataset.group;
+    if (group) {
+      if (!unfolded.delete(group)) unfolded.add(group);
+      renderGrid();
+      $(`[data-group="${group}"]`).focus();
+      return;
+    }
     const cell = e.target.closest('.cell');
     if (!cell || cell.disabled || !custom() || e.detail !== 0) return;
     setCell(cell, !cell.classList.contains('on'));
@@ -225,7 +281,13 @@ export function initPatternEditor({ settings, patterns, onChange, preview, stopP
     else startPreview();
     render();
   });
-  $('#edChord').addEventListener('change', () => { if (previewing) startPreview(); });
+  $('#edChord').addEventListener('click', (e) => {
+    const id = e.target.closest('[data-ed-chord]')?.dataset.edChord;
+    if (!id) return;
+    chord = id;
+    if (previewing) startPreview();
+    render();
+  });
   dialog.addEventListener('close', () => {
     endPreview();
     onChange();

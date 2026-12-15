@@ -220,38 +220,6 @@ dialog .panel { margin-top: 12px; }
 #customList .emoji { font-size: 1.5rem; text-align: center; }
 #customList .name { font-weight: 700; text-align: right; }
 
-/* ---------- Editor de patrones ---------- */
-dialog.editor { width: min(1100px, calc(100vw - 24px)); }
-#edName { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid #343b5e; border-radius: 10px; padding: 7px 10px; max-width: 100%; }
-#openEditorBtn { margin-top: 10px; }
-.grid-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-#edGrid { border-collapse: collapse; font-size: 0.85rem; }
-#edGrid th { padding: 4px 6px; color: var(--muted); font-weight: 600; white-space: nowrap; text-align: left; }
-/* Los nombres de las filas se quedan fijos al desplazar la rejilla en pantallas estrechas. */
-#edGrid th[scope='row'] { position: sticky; left: 0; z-index: 1; background: var(--panel); }
-#edGrid thead th { text-align: center; }
-#edGrid thead th.beat { color: var(--accent); }
-#edGrid td { padding: 2px; }
-#edGrid td.beat { border-left: 1px solid var(--line); padding: 2px 4px; }
-.beat-cells { display: flex; gap: 2px; width: 128px; }
-.beat-cells .cell { flex: 1; min-width: 0; width: auto; }
-.beat-head { min-width: 128px; }
-.beat-head .beat-number { color: var(--accent); margin-right: 6px; }
-.beat-head select { font-size: 0.8rem; padding: 3px 6px; }
-#edGrid tr.group-title th { padding-top: 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; position: static; }
-#edGrid tbody tr.group-scale th { color: #b9a6ff; }
-#edGrid tbody tr.group-scaleLow th { color: #ff9b7d; }
-#edGrid tbody tr.group-chord th { color: var(--left); }
-#edGrid tbody tr.group-arp th { color: #9be7ff; }
-#edGrid tbody tr.group-bass th { color: var(--right); }
-#edGrid tbody tr.group-extra th { color: var(--accent); }
-.cell { width: 30px; height: 30px; padding: 0; border-radius: 6px; background: var(--panel-2); }
-/* touch-action: none → con el dedo, arrastrar sobre las casillas pinta en vez de desplazar. */
-.cell { touch-action: none; user-select: none; -webkit-user-select: none; }
-.cell.on { background: var(--accent); border-color: var(--accent); }
-.cell:disabled { opacity: 1; cursor: default; }
-.cell:not(.on):disabled { opacity: 0.5; }
-
 /* Tablet en vertical y móvil: todo en una columna. */
 @media (max-width: 900px) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'aside' 'right'; padding: 12px; }

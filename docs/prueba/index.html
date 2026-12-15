@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/jazz.css">
   <link rel="stylesheet" href="css/config.css">
+  <link rel="stylesheet" href="css/editor.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
@@ -228,37 +229,35 @@
       </section>
     </div>
   </dialog>
-  <dialog id="editorDialog" class="editor" aria-labelledby="editorTitle">
+  <dialog id="editorDialog" class="config editor" aria-labelledby="editorTitle">
     <form method="dialog" class="dialog-head">
       <h2 id="editorTitle" data-i18n="patternEditor"></h2>
       <button value="close" data-i18n="close"></button>
     </form>
-    <div class="fields">
+    <div class="ed-tools">
       <label><span data-i18n="meter"></span> <select id="edMeter"></select></label>
       <label><span data-i18n="pattern"></span> <select id="edPattern"></select></label>
-    </div>
-    <div class="row">
-      <button id="edNew" data-i18n="newPattern"></button>
-      <button id="edDuplicate" data-i18n="duplicatePattern"></button>
-      <button id="edDelete" data-i18n="deletePattern"></button>
-    </div>
-    <p class="hint" id="edReadonlyHint" data-i18n="readonlyHint"></p>
-    <div id="edOptions">
-      <div class="fields">
-        <label><span data-i18n="patternName"></span> <input id="edName" maxlength="40"></label>
+      <label id="edNameField"><span data-i18n="patternName"></span> <input id="edName" maxlength="40" autocomplete="off"></label>
+      <p class="hint" id="edReadonlyHint" data-i18n="readonlyHint"></p>
+      <div class="ed-buttons">
+        <button id="edNew" data-i18n="newPattern"></button>
+        <button id="edDuplicate"></button>
+        <button id="edDelete"></button>
       </div>
-      <div class="row">
+    </div>
+    <div class="grid-wrap">
+      <table id="edGrid"></table>
+      <p class="hint" id="edHelp" data-i18n="gridHelp"></p>
+    </div>
+    <div class="ed-play">
+      <button id="edPlay"></button>
+      <div class="ed-choice"><span data-i18n="listenWith"></span><div class="segmented" role="group" id="edChord"></div></div>
+      <div class="ed-choice" id="edLength"><span data-i18n="noteLength"></span>
         <div class="segmented" role="group">
           <button data-ed-legato="false" data-i18n="staccato"></button>
           <button data-ed-legato="true" data-i18n="legato"></button>
         </div>
       </div>
-      <p class="hint" data-i18n="gridHelp"></p>
-    </div>
-    <div class="grid-wrap"><table id="edGrid"></table></div>
-    <div class="row">
-      <label><span data-i18n="listenWith"></span> <select id="edChord"></select></label>
-      <button id="edPlay" class="primary-soft"></button>
     </div>
   </dialog>
 </body>

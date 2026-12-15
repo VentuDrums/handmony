@@ -4,6 +4,7 @@ import { GESTURE_HOLD_MS, HAND_ABSENT_MS } from './config.js';
 import { t, translatePage } from './i18n.js';
 import { voiceChord, noteName } from './music/theory.js';
 import { chordForGesture, describe, spellingFor, spellingForChord } from './music/left-hand.js';
+import { METERS } from './music/timing.js';
 import { rightAction } from './music/right-hand.js';
 import { ASSIGNABLE, ABSENT, fingerStates, classify, GestureFilter } from './hands/gestures.js';
 import { VolumeFader, palmY } from './hands/fader.js';
@@ -486,6 +487,10 @@ const editor = initPatternEditor({
     state.previewPattern = id;
     syncEngine();
     engine.playNow(voiceChord(chord, settings.inversion, settings.bassFollows, keyOf(settings)), chord.name);
+  },
+  position: () => {
+    const { steps } = METERS[settings.meter];
+    return engine.ready ? (((engine.unitAt(Tone.immediate()) - engine.phase) % steps) + steps) % steps : null;
   },
   // Al dejar de escuchar vuelve lo que tocaban las manos.
   stopPreview: () => {

@@ -1,0 +1,90 @@
+/* Editor de patrones: comparte el marco de Configuración (config.css) y va después.
+   Herramientas arriba, la rejilla en medio (lo único que se desplaza) y escuchar abajo, en la banda negra. */
+dialog.editor { width: min(1240px, calc(100vw - 48px)); }
+dialog.editor[open] { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+
+.ed-tools { display: grid; grid-template-columns: 6.2rem minmax(0, 1.1fr) minmax(0, 1.1fr) auto; align-items: end; gap: 12px; padding: 14px 24px; }
+.ed-tools label { display: grid; gap: 4px; color: var(--ink); font-size: 1rem; font-weight: 700; }
+.ed-tools label[hidden] { display: none; }
+#edName { font: inherit; font-weight: 600; min-width: 0; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.ed-tools .hint { align-self: center; margin: 0; font-size: 1rem; line-height: 1.25; }
+.ed-buttons { display: flex; gap: 8px; }
+.ed-buttons button { min-height: 48px; padding: 8px 16px; font-weight: 700; white-space: nowrap; }
+.ed-buttons .confirm { border-color: #b3261e; background: #b3261e; color: #fff; }
+
+.grid-wrap { overflow: auto; overscroll-behavior: contain; border-top: 2px solid var(--ink); background: var(--paper); }
+#edGrid {
+  --label: 12.5rem; --gap: 4px;
+  width: 100%; min-width: calc(var(--label) + var(--beats) * var(--most) * 41px); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 1rem;
+}
+#edGrid th { padding: 0 12px 0 24px; color: var(--ink); text-align: left; font-weight: 700; line-height: 1.15; }
+#edGrid .corner { width: var(--label); }
+#edGrid thead th { position: sticky; top: 0; z-index: 2; padding-block: 8px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+#edGrid thead .corner { left: 0; z-index: 3; }
+#edGrid tbody th[scope='row'] { height: 48px; position: sticky; left: 0; z-index: 1; background: var(--paper); }
+.beat-title { display: flex; align-items: center; gap: 10px; }
+#edGrid thead .beat-head { padding-inline: 8px; }
+.beat-number { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+.beat-head select { min-height: 44px; padding-block: 4px; font-size: 0.95rem; }
+.beat-head select:disabled { border-color: transparent; background-image: none; opacity: 1; padding-left: 0; }
+
+#edGrid td { padding: 2px 8px; border-left: 2px solid var(--ink); }
+#edGrid .group-start :is(td, th) { padding-top: 10px; }
+.beat-cells { display: flex; gap: var(--gap); }
+/* touch-action: none → con el dedo, arrastrar sobre las casillas pinta en vez de desplazar. */
+.cell { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: var(--paper-2); touch-action: none; user-select: none; -webkit-user-select: none; }
+/* La primera casilla de cada pulso, algo más oscura: se cuenta de un vistazo. */
+.cell:first-child { background: #d3daea; }
+.cell:hover:not(:disabled, .on) { background: #bcc7de; }
+.cell.on { background: var(--blue); }
+.cell:disabled { opacity: 1; cursor: default; }
+.cell.now:not(.on) { background: #f4e6ae; }
+.cell.now.on { background: var(--yellow); box-shadow: inset 0 0 0 3px var(--ink); }
+.cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+
+#edGrid .group-toggle th { padding: 10px 0 2px; }
+.group-toggle button { position: sticky; left: 12px; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: 0; background: none; font-size: 1rem; font-weight: 700; }
+.group-toggle button:hover { background: var(--paper-2); }
+.group-toggle button::before { content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(-45deg); transition: transform 0.15s var(--out); }
+.group-toggle button[aria-expanded='true']::before { transform: translateY(-3px) rotate(45deg); }
+#edGrid tr[hidden] { display: none; }
+#edHelp { position: sticky; left: 0; max-width: min(72ch, 100cqw); margin: 12px 0 20px; padding: 0 24px; font-size: 1rem; }
+
+.ed-play { display: flex; align-items: center; gap: 12px 32px; padding: 12px 24px; background: var(--ink); color: #fff; }
+.ed-play #edPlay { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-width: 11rem; min-height: 56px; border-color: var(--yellow); background: var(--yellow); color: var(--ink); font-size: 1.25rem; font-weight: 800; }
+#edPlay::before { content: ''; border: solid transparent; border-width: 9px 0 9px 16px; border-left-color: currentColor; }
+#edPlay.playing::before { width: 16px; height: 16px; border: 0; background: currentColor; }
+.ed-choice { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.ed-choice .segmented { margin: 0; background: #2a2d36; }
+.ed-choice .segmented button { min-height: 46px; padding: 6px 16px; color: #fff; font-weight: 600; }
+.ed-choice .segmented button[aria-pressed='true'] { background: #fff; color: var(--ink); font-weight: 800; }
+#edLength { margin-left: auto; }
+#edLength[hidden] { display: none; }
+.ed-play button:focus-visible { outline-color: #fff; }
+
+@media (max-width: 1040px) {
+  dialog.editor { width: calc(100vw - 24px); }
+  .ed-tools { grid-template-columns: 6.2rem minmax(0, 1fr) minmax(0, 1fr); padding: 12px 16px; }
+  .ed-buttons { grid-column: 1 / -1; }
+  #edGrid { --label: 10rem; }
+  .beat-title { gap: 6px; }
+  .beat-head select { padding: 4px 20px 4px 7px; font-size: 0.85rem; font-stretch: 78%; background-position: right 6px center; background-size: 10px; }
+  #edGrid th { padding-left: 16px; }
+}
+@media (max-width: 600px) {
+  .ed-tools { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 8px 10px; }
+  .ed-tools #edNameField, .ed-tools .hint { grid-column: 1 / -1; }
+  .ed-buttons button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.92rem; }
+  #edGrid { --label: 6.6rem; min-width: calc(var(--label) + var(--beats) * var(--most) * 40px); font-size: 0.9rem; }
+  #edGrid th { padding: 0 6px 0 12px; }
+  .beat-number { font-size: 1.6rem; }
+  .beat-title { gap: 6px; }
+  #edGrid thead .beat-head { padding-inline: 8px 4px; }
+  .beat-head select { padding: 4px 22px 4px 8px; font-size: 0.85rem; font-stretch: 80%; background-position: right 7px center; background-size: 10px; }
+  .ed-play { flex-wrap: wrap; justify-content: space-between; padding: 10px 12px; gap: 8px; }
+  .ed-play #edPlay { flex: 1 1 100%; min-height: 50px; }
+  .ed-choice { gap: 0; }
+  .ed-choice > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .ed-choice .segmented button { padding: 6px 10px; font-size: 0.95rem; }
+  #edHelp { padding: 0 12px; }
+}

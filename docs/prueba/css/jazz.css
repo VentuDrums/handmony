@@ -275,9 +275,6 @@ dialog { max-height: calc(100dvh - 48px); padding-top: 0; overflow-y: auto; over
 dialog h2 { font-size: 1.9rem; }
 dialog h3 { color: var(--blue); font-size: 1.1rem; }
 dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radius: 0; }
-#edGrid tbody tr[class*='group-'] th { color: var(--ink); }
-#edGrid tr.group-title th { text-transform: none; letter-spacing: 0; font-size: 1rem; }
-.beat-head .beat-number { font-size: 1.4rem; }
 
 /* ---------- Vertical y móvil: la página y, debajo, el margen ---------- */
 @media (max-width: 900px) {
