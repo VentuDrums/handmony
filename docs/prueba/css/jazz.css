@@ -76,14 +76,13 @@ body.margin-open main { grid-template-columns: minmax(0, 1fr) 464px; }
 
 /* La foto, a una tinta: los claros quedan azules y los oscuros, negros. Las manos van encima, sin teñir. */
 .feed { position: absolute; inset: 0 0 var(--band); isolation: isolate; background: var(--blue); overflow: hidden; }
-#cam, #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#cam { transform: scaleX(-1); filter: grayscale(1) contrast(1.35) brightness(1.15); mix-blend-mode: multiply; opacity: 0; }
-body.live #cam { opacity: 1; }
+#photo, #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#photo { filter: grayscale(1) contrast(1.35) brightness(1.15); mix-blend-mode: multiply; }
 #view { filter: grayscale(1) contrast(1.3) brightness(1.15); }
-body:not(.live) #view { visibility: hidden; }
+body:not(.live) :is(#photo, #view) { visibility: hidden; }
 /* Con el margen abierto se ve la imagen entera, para que no se corten las manos. */
 body.margin-open .feed { top: 72px; }
-body.margin-open :is(#cam, #view) { object-fit: contain; }
+body.margin-open :is(#photo, #view) { object-fit: contain; }
 
 /* ---------- Etiquetas en los dedos ---------- */
 .tags { --fit: cover; --keep-right: 76px; --keep-top: 66px; --tag: clamp(1rem, 2.9vh, 2rem); position: absolute; inset: 0 0 var(--band); pointer-events: none; overflow: hidden; }
@@ -240,6 +239,12 @@ body.calibrating .tabs, body.calibrating .notation, body.calibrating .volume, bo
 
 /* ---------- Configuración y editor: por ahora, solo los colores nuevos ---------- */
 dialog::backdrop { background: rgb(12 13 16 / 0.6); }
+/* dvh: en Android, la barra del navegador no tapa el cuadro. El botón de cerrar está siempre a la vista. */
+dialog { max-height: calc(100dvh - 48px); padding-top: 0; overflow-y: auto; overscroll-behavior: contain; }
+.dialog-head { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 10px 16px; background: var(--paper); border-bottom: 2px solid var(--ink); }
+.dialog-head button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 18px; border-color: var(--yellow); background: var(--yellow); font-weight: 800; }
+.dialog-head button::before { content: ''; width: 16px; height: 16px; background: currentColor; clip-path: polygon(14% 0, 50% 36%, 86% 0, 100% 14%, 64% 50%, 100% 86%, 86% 100%, 50% 64%, 14% 100%, 0 86%, 36% 50%, 0 14%); }
+.dialog-head + .panel { border-top: 0; }
 dialog h2 { font-size: 1.9rem; }
 dialog h3 { color: var(--blue); font-size: 1.1rem; }
 dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radius: 0; }
@@ -260,7 +265,7 @@ dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radiu
   body.margin-open .stage { min-height: 0; }
   .feed, body.margin-open .feed { position: relative; inset: auto; width: 100%; aspect-ratio: 4 / 3; }
   .tags, body.margin-open .tags { --fit: cover; --keep-right: 42px; --keep-top: 0px; --tag: clamp(0.8rem, 2.5vw, 1.4rem); inset: 72px 0 auto; aspect-ratio: 4 / 3; }
-  body.margin-open :is(#cam, #view) { object-fit: cover; }
+  body.margin-open :is(#photo, #view) { object-fit: cover; }
   body:not(.live) .feed { display: none; }
   .cover { position: static; padding: 8px 16px 24px; background: var(--blue); flex: 1 0 auto; }
   .notation { position: relative; flex: none; background-color: var(--blue); padding-top: 22px; }

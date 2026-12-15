@@ -8,6 +8,7 @@
 import {
   MEDIAPIPE_URL, HAND_MODEL_URL, HAND_DETECTION_CONFIDENCE, HAND_PRESENCE_CONFIDENCE, MIN_PALM_SIZE,
 } from '../config.js';
+import { createDetector, detectHand } from './hand-model.js';
 
 // Ancho de cada zona, en fracción del ancho de la imagen.
 export const REGION_WIDTH = 0.65;
@@ -39,31 +40,76 @@ export function resolveOverlap(hands) {
   return a.x > 0.5 ? { left, right: null } : { left: null, right };
 }
 
+// Detector de una mano en su propio proceso. Solo atiende una petición a la vez.
+class WorkerDetector {
+  static async create(options) {
+    const detector = new WorkerDetector();
+    detector.worker = new Worker(new URL('./hand-worker.js', import.meta.url));
+    try {
+      await detector.ask({ options });
+    } catch (err) {
+      detector.worker.terminate();
+      throw err;
+    }
+    return detector;
+  }
+
+  ask(message, transfer = []) {
+    return new Promise((resolve, reject) => {
+      this.worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.result));
+      this.worker.onerror = (e) => reject(new Error(e.message || 'worker'));
+      this.worker.postMessage(message, transfer);
+    });
+  }
+
+  async detect(canvas, time) {
+    const image = await createImageBitmap(canvas);
+    return this.ask({ image, time }, [image]);
+  }
+}
+
+// De reserva, en la propia página.
+class PageDetector {
+  static async create(options) {
+    const detector = new PageDetector();
+    detector.model = await createDetector(options);
+    return detector;
+  }
+
+  async detect(canvas, time) {
+    return detectHand(this.model, canvas, time);
+  }
+}
+
 export class HandTracker {
   constructor() {
     this.swap = false; // por si las manos salen al revés
     this.detectors = {};
     this.canvases = {};
+    // El fotograma analizado. Lo que se dibuja sale de aquí y no del vídeo, que ya va por delante.
+    this.frame = document.createElement('canvas');
   }
 
   // delegate: 'CPU' (por defecto) o 'GPU' (con CPU de reserva si falla).
   async loadModel(delegate = 'CPU') {
-    const { FilesetResolver, HandLandmarker } = await import(`${MEDIAPIPE_URL}/vision_bundle.mjs`);
-    const vision = await FilesetResolver.forVisionTasks(`${MEDIAPIPE_URL}/wasm`);
-    const create = (d) => HandLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate: d },
-      runningMode: 'VIDEO',
-      numHands: 1,
-      minHandDetectionConfidence: HAND_DETECTION_CONFIDENCE,
-      minHandPresenceConfidence: HAND_PRESENCE_CONFIDENCE,
-    });
-    for (const side of ['left', 'right']) {
-      try {
-        this.detectors[side] = await create(delegate);
-      } catch {
-        this.detectors[side] = await create('CPU');
-      }
+    const options = {
+      mediapipeUrl: MEDIAPIPE_URL,
+      modelUrl: HAND_MODEL_URL,
+      delegate,
+      detection: HAND_DETECTION_CONFIDENCE,
+      presence: HAND_PRESENCE_CONFIDENCE,
+    };
+    const load = (Detector) => Promise.all(['left', 'right'].map(async (side) => {
+      this.detectors[side] = await Detector.create(options);
       this.canvases[side] = document.createElement('canvas');
+    }));
+    try {
+      await load(WorkerDetector);
+      this.mode = 'worker';
+    } catch (err) {
+      console.warn('Reconocimiento en la propia página:', err.message);
+      await load(PageDetector);
+      this.mode = 'page';
     }
   }
 
@@ -77,32 +123,43 @@ export class HandTracker {
     this.lastTime = -1;
   }
 
+  hasNewFrame() {
+    return this.video?.readyState >= 2 && this.video.currentTime !== this.lastTime;
+  }
+
   // Si hay un fotograma nuevo devuelve { left, right }: cada mano con sus puntos en la imagen
   // completa (landmarks) y en metros (world), o null si no se ve. Si no hay fotograma nuevo, null.
-  detect() {
+  // El fotograma al que corresponden los puntos queda en this.frame.
+  async detect() {
     const video = this.video;
-    if (!video || video.readyState < 2 || video.currentTime === this.lastTime) return null;
+    if (!this.hasNewFrame()) return null;
     this.lastTime = video.currentTime;
+    const { frame } = this;
     const w = video.videoWidth;
     const h = video.videoHeight;
+    if (frame.width !== w || frame.height !== h) {
+      frame.width = w;
+      frame.height = h;
+    }
+    frame.getContext('2d').drawImage(video, 0, 0, w, h);
     const rw = Math.round(w * REGION_WIDTH);
     const now = performance.now();
     const hands = {};
-    for (const side of ['left', 'right']) {
+    await Promise.all(['left', 'right'].map(async (side) => {
       const canvas = this.canvases[side];
       if (canvas.width !== rw || canvas.height !== h) {
         canvas.width = rw;
         canvas.height = h;
       }
       const sx = Math.round(REGION_START[side] * w);
-      canvas.getContext('2d').drawImage(video, sx, 0, rw, h, 0, 0, rw, h);
-      const r = this.detectors[side].detectForVideo(canvas, now);
-      const landmarks = r.landmarks.length ? toFullFrame(r.landmarks[0], sx / w, rw / w) : null;
+      canvas.getContext('2d').drawImage(frame, sx, 0, rw, h, 0, 0, rw, h);
+      const found = await this.detectors[side].detect(canvas, now);
+      const landmarks = found ? toFullFrame(found.landmarks, sx / w, rw / w) : null;
       // Una «mano» diminuta es casi siempre otra cosa (una oreja, un pliegue de la ropa).
       hands[side] = landmarks && palmSize(landmarks, w, h) >= MIN_PALM_SIZE
-        ? { landmarks, world: r.worldLandmarks[0] }
+        ? { landmarks, world: found.world }
         : null;
-    }
+    }));
     const resolved = resolveOverlap(hands);
     return this.swap ? { left: resolved.right, right: resolved.left } : resolved;
   }

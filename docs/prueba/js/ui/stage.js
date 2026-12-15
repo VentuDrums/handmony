@@ -1,5 +1,5 @@
-// Las manos, recortadas de la imagen de la cámara. La foto teñida de azul va debajo, en el vídeo;
-// aquí solo se pintan las manos, y el CSS las deja en blanco y negro.
+// Las manos, recortadas de la imagen de la cámara. Van en dos lienzos: debajo la foto, que el CSS
+// tiñe de azul, y encima solo las manos, en blanco y negro.
 // La silueta sale de los 21 puntos ya detectados: no hace falta otro modelo para separar el fondo.
 const FINGER_BONES = [
   [1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20],
@@ -43,25 +43,33 @@ function traceHand(ctx, pts) {
   ctx.strokeStyle = '#000';
 }
 
-// hands: { left, right } con los puntos de cada mano.
-export function drawStage(canvas, video, hands) {
-  const ctx = canvas.getContext('2d');
-  const w = video.videoWidth;
-  const h = video.videoHeight;
-  if (canvas.width !== w || canvas.height !== h) {
+// frame: el fotograma analizado; hands: { left, right } con los puntos de cada mano en él.
+// La foto y las manos se pintan a la vez y de la misma imagen: así el recorte siempre encaja,
+// aunque la mano vaya deprisa y el dispositivo tarde en analizarla.
+export function drawStage({ photo, view }, frame, hands) {
+  const w = frame.width;
+  const h = frame.height;
+  for (const canvas of [photo, view]) {
+    if (canvas.width === w && canvas.height === h) continue;
     canvas.width = w;
     canvas.height = h;
   }
+  const mirrored = (ctx) => {
+    ctx.save();
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(frame, 0, 0);
+    ctx.restore();
+  };
+  mirrored(photo.getContext('2d'));
+  const ctx = view.getContext('2d');
   ctx.clearRect(0, 0, w, h);
   const seen = ['left', 'right'].map((side) => hands[side]).filter(Boolean);
   if (!seen.length) return;
   ctx.fillStyle = ctx.strokeStyle = '#000'; // solo cuenta la forma
   for (const hand of seen) traceHand(ctx, hand.landmarks.map((p) => [(1 - p.x) * w, p.y * h]));
-  // La imagen, en espejo, solo donde hay mano.
-  ctx.save();
+  // La imagen, solo donde hay mano.
   ctx.globalCompositeOperation = 'source-in';
-  ctx.translate(w, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(video, 0, 0, w, h);
-  ctx.restore();
+  mirrored(ctx);
+  ctx.globalCompositeOperation = 'source-over';
 }

@@ -163,7 +163,7 @@ export class FingerTags {
           const tag = visible[i];
           // Sigue de cerca los movimientos grandes y calma el temblor de los pequeños.
           if (tag.x === null) Object.assign(tag, { x: spot.x, y: spot.y });
-          const follow = clamp(Math.hypot(spot.x - tag.x, spot.y - tag.y) / 60, 0.18, 0.6);
+          const follow = clamp(Math.hypot(spot.x - tag.x, spot.y - tag.y) / 30, 0.3, 1);
           tag.x += (spot.x - tag.x) * follow;
           tag.y += (spot.y - tag.y) * follow;
           tag.el.style.transform = `translate(${tag.x.toFixed(1)}px, ${tag.y.toFixed(1)}px) translate(-50%, -50%)`;

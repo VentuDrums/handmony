@@ -17,6 +17,7 @@ import { CalibrationPanel } from './ui/calibration-panel.js';
 import { initPatternEditor } from './ui/pattern-editor.js';
 import { Trail } from './music/trail.js';
 import { Score } from './ui/score.js';
+import { closeOnOutsideTap, closeMarginOnOutsideTap } from './ui/dismiss.js';
 import { initMargin } from './ui/margin.js';
 import { FingerTags, separate } from './ui/finger-tags.js';
 import { handIcon, tipOf } from './ui/hand-icons.js';
@@ -172,34 +173,42 @@ function onSettingsChange() {
 
 // ---------- Bucle de la cámara ----------
 
-function loop() {
-  const hands = tracker.detect();
-  if (hands) {
-    const now = performance.now();
-    const seen = {};
-    const fingersUp = {};
-    for (const side of ['left', 'right']) {
-      const hand = hands[side];
-      const fingers = hand ? fingerStates(hand.world) : null;
-      fingersUp[side] = fingers;
-      seen[side] = fingers ? classify(fingers) : null;
-      const stable = filters[side].update(hand ? seen[side] : ABSENT, now);
-      if (stable !== lastStable[side]) {
-        lastStable[side] = stable;
-        (side === 'left' ? applyLeft : applyRight)(stable);
-      }
-      renderHand(side, hand, seen[side]);
-      const unknown = hand && !seen[side] && !calibration.active;
-      unknownSince[side] = unknown ? unknownSince[side] ?? now : null;
-    }
-    renderPeek(now);
-    updateFader(hands.right);
-    calibration.onFrame(hands, now);
-    drawStage($('#view'), tracker.video, hands);
-    const video = { width: tracker.video.videoWidth, height: tracker.video.videoHeight };
-    for (const side of ['left', 'right']) tags.update(side, hands[side], fingersUp[side], soundingGesture(side), video);
+async function loop() {
+  let hands = null;
+  try {
+    hands = await tracker.detect();
+  } catch (err) {
+    console.error(err);
   }
-  requestAnimationFrame(loop);
+  if (hands) onFrame(hands);
+  // Si ya hay otra imagen esperando se sigue sin pausa; si no, se espera a la siguiente.
+  if (hands && tracker.hasNewFrame()) setTimeout(loop);
+  else requestAnimationFrame(loop);
+}
+
+function onFrame(hands) {
+  const now = performance.now();
+  const seen = {};
+  const fingersUp = {};
+  for (const side of ['left', 'right']) {
+    const hand = hands[side];
+    const fingers = hand ? fingerStates(hand.world) : null;
+    fingersUp[side] = fingers;
+    seen[side] = fingers ? classify(fingers) : null;
+    const stable = filters[side].update(hand ? seen[side] : ABSENT, now);
+    if (stable !== lastStable[side]) {
+      lastStable[side] = stable;
+      (side === 'left' ? applyLeft : applyRight)(stable);
+    }
+    renderHand(side, hand, seen[side]);
+    const unknown = hand && !seen[side] && !calibration.active;
+    unknownSince[side] = unknown ? unknownSince[side] ?? now : null;
+  }
+  renderPeek(now);
+  updateFader(hands.right);
+  calibration.onFrame(hands, now);
+  drawStage({ photo: $('#photo'), view: $('#view') }, tracker.frame, hands);
+  for (const side of ['left', 'right']) tags.update(side, hands[side], fingersUp[side], soundingGesture(side), tracker.frame);
 }
 
 // Gesto que manda ahora en cada mano: el de la etiqueta amarilla.
@@ -453,6 +462,8 @@ const score = new Score($('#score'), {
 });
 const tags = new FingerTags($('#tags'), { label: tagLabel });
 const margin = initMargin({ settings, onChange: onSettingsChange });
+document.querySelectorAll('dialog').forEach(closeOnOutsideTap);
+closeMarginOnOutsideTap(margin, [$('.stage'), $('header')]);
 $('#clearTrail').addEventListener('click', () => {
   trail.clear();
   if (state.playing) trail.play(state.playing, settings.inversion); // lo que suena sigue escrito
@@ -554,4 +565,4 @@ syncEngine(); // el motor conoce los ajustes antes de arrancar (carga primero lo
 new ResizeObserver(renderCover).observe($('#startPanel'));
 document.fonts.ready.then(renderCover);
 
-window.acordes = { engine, state, filters, settings, calibration, fader, customPatterns, trail };
+window.acordes = { engine, state, filters, settings, calibration, fader, customPatterns, trail, tracker };
