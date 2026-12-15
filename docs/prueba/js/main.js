@@ -45,6 +45,7 @@ const lastStable = { left: ABSENT, right: ABSENT };
 const state = {
   started: false,
   delegate: null,
+  camera: 'off',        // 'off' | 'loading' | 'on' | 'error'
   leftGesture: ABSENT,  // último gesto aplicado de la mano izquierda
   rightGesture: null,   // último gesto aplicado de la mano derecha
   playing: null,        // { chord, degree } que suena, o null en silencio
@@ -55,6 +56,8 @@ const trail = new Trail();
 // Una mano visible cuyo gesto no se reconoce durante este tiempo hace aparecer la chuleta.
 const VOLUME_BARS = 12;
 const PEEK_AFTER_MS = 2000;
+// Lo que tarda una imagen en llegar de la cámara a la app, aproximadamente.
+const CAMERA_DELAY_MS = 60;
 const unknownSince = { left: null, right: null };
 
 // Tonalidad elegida: los grados de la escala de los patrones propios se cuentan en ella.
@@ -203,6 +206,9 @@ function onFrame(hands) {
   renderPeek(now);
   updateFader(hands.right);
   calibration.onFrame(hands, now);
+  editor.onHands(hands, performance.now() - tracker.frameTime + CAMERA_DELAY_MS);
+  // Detrás del editor no hace falta dibujar: al grabar un ritmo, cada milisegundo cuenta.
+  if (editor.recorderOpen) return;
   const lit = Object.fromEntries(['left', 'right'].map((side) => [side, seen[side] && seen[side] === soundingGesture(side) ? fingersUp[side] : []]));
   drawStage({ photo: $('#photo'), view: $('#view'), bones: $('#bones') }, tracker.frame, hands, settings, lit);
   for (const side of ['left', 'right']) tags.update(side, hands[side], fingersUp[side], soundingGesture(side), tracker.frame);
@@ -261,7 +267,7 @@ function renderCover() {
 
 function updateFader(hand) {
   const wasGrabbing = fader.grabbing;
-  const gesture = calibration.active ? null : lastStable.right;
+  const gesture = handsPaused() ? null : lastStable.right;
   if (fader.update(gesture, hand ? palmY(hand.landmarks) : null)) {
     settings.volume = fader.volume;
     engine.setVolume(settings.volume);
@@ -276,6 +282,7 @@ async function start() {
   $('#startBtn').hidden = true;
   $('#intro').hidden = true;
   $('#palmTip').hidden = true;
+  state.camera = 'loading';
   await engine.start();
   syncEngine();
   renderChord();
@@ -288,12 +295,14 @@ async function start() {
     tracker.swap = settings.swapHands;
     setStatus(t('askingCamera'));
     await tracker.startCamera($('#cam'));
+    state.camera = 'on';
     $('#startPanel').hidden = true;
     document.body.classList.add('live');
     if (!calibration.active) margin.open(null);
     requestAnimationFrame(loop);
   } catch (err) {
     console.error(err);
+    state.camera = 'error';
     setStatus(t('cameraError', { error: err.message }));
   }
 }
@@ -495,6 +504,7 @@ const editor = initPatternEditor({
     engine.audition(what, voicing);
   },
   position: () => {
+    if (engine.countInUntil !== null) return null; // la cuenta previa, al grabar
     const { steps } = METERS[settings.meter];
     const unit = engine.ready ? engine.unitAt(Tone.immediate()) - engine.phase : -1;
     return unit < 0 ? null : unit % steps; // null: el compás aún no ha empezado
@@ -502,9 +512,26 @@ const editor = initPatternEditor({
   // Al dejar de escuchar vuelve lo que tocaban las manos.
   stopPreview: () => {
     state.previewPattern = null;
+    engine.recording = false;
     engine.silence();
     syncEngine();
     soundChord();
+  },
+  // Grabar tocando con la mano o con los botones.
+  live: {
+    camera: () => state.camera,
+    startCamera: start,
+    press: (what, voicing) => engine.press(what, voicing),
+    release: (sound) => engine.release(sound),
+    skip: (what, unit) => engine.skip.add(`${what}:${unit}`),
+    clock: (msAgo) => engine.heardUnit(msAgo),
+    record: async (id, voicing, name) => {
+      await engine.start();
+      engine.silence();
+      state.previewPattern = id;
+      syncEngine();
+      return engine.startRecording(voicing, name);
+    },
   },
 });
 $('#openEditorBtn').addEventListener('click', () => {

@@ -12,6 +12,15 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
 .ed-buttons button { min-height: 48px; padding: 8px 16px; font-weight: 700; white-space: nowrap; }
 .ed-buttons .confirm { border-color: #b3261e; background: #b3261e; color: #fff; }
 
+/* Cambiar de vista: en la cabecera, junto al título. */
+.editor .dialog-head { gap: 12px 24px; }
+.editor .dialog-head h2 { flex: none; }
+.ed-view { display: flex; margin-right: auto; border: 2px solid #fff; border-radius: 4px; overflow: hidden; }
+.editor .ed-view button { justify-content: center; min-height: 46px; padding: 4px 20px; border: 0; border-radius: 0; background: none; color: #fff; font-size: 1.05rem; font-weight: 700; }
+.editor .ed-view button::before { content: none; }
+.editor .ed-view button[aria-pressed='true'] { background: #fff; color: var(--ink); font-weight: 800; }
+.editor .ed-view button:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
+
 .ed-chords { display: flex; align-items: center; gap: 6px; padding: 0 24px 10px; }
 .ed-chords > b { margin-right: 8px; font-weight: 800; }
 #edChords { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -24,7 +33,8 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
 .config .ed-chords select { width: auto; min-height: 48px; }
 .config #edQuality { max-width: 11rem; }
 
-.grid-wrap { overflow: auto; overscroll-behavior: contain; border-top: 2px solid var(--ink); background: var(--paper); container-type: inline-size; }
+.ed-body { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); border-top: 2px solid var(--ink); }
+.grid-wrap { overflow: auto; overscroll-behavior: contain; background: var(--paper); container-type: inline-size; }
 #edGrid { --label: 9rem; min-width: calc(var(--label) + 16px + var(--beats) * var(--most) * 41px); }
 #edGrid .lane { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); height: 44px; padding-right: 16px; }
 #edGrid .heads { position: sticky; top: 0; z-index: 4; height: 44px; background: var(--paper); }
@@ -72,6 +82,20 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
 .playhead[hidden] { display: none; }
 .playhead i { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); }
 
+#edGrid[hidden], #edStaff[hidden] { display: none; }
+#edStaff { position: relative; width: max-content; min-width: 100%; }
+#edStaff svg { display: block; color: var(--ink); fill: currentColor; }
+#edStaff .music { pointer-events: none; fill: currentColor; font-family: 'Petaluma'; }
+.ed-line { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.ed-stem { fill: none; stroke: currentColor; }
+.ed-tie { fill: none; stroke: currentColor; stroke-linecap: round; }
+.ed-name { font-weight: 800; letter-spacing: -0.02em; }
+.ed-tuplet { font-weight: 800; font-style: italic; }
+.ed-note { cursor: pointer; }
+.ed-note .lit { fill: transparent; pointer-events: all; }
+.ed-note:hover .lit { fill: var(--paper-2); }
+.ed-note.now .lit { fill: var(--yellow); }
+
 #edAdd { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 8px 24px; border-top: 1px solid var(--rule); }
 #edAdd[hidden] { display: none; }
 .add-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -84,7 +108,54 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
 #edHelp { position: sticky; left: 0; max-width: min(84ch, 100cqw); box-sizing: border-box; margin: 10px 0 14px; padding: 0 24px; font-size: 1rem; }
 #edHelp[hidden] { display: none; }
 
-.ed-play { display: flex; align-items: center; gap: 12px 32px; padding: 12px 24px; background: var(--ink); color: #fff; }
+/* Grabar con la mano: la mano a la izquierda, lo que se va apuntando a la derecha y los botones debajo. */
+dialog.editor.recording-open[open] { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.recording-open .ed-tools { display: none; }
+.recording-open .ed-chords { padding-top: 12px; }
+.recording-open .ed-body { grid-template-columns: minmax(280px, 30%) minmax(0, 1fr); }
+.recording-open .grid-wrap { padding-top: 6px; }
+#edHand { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 0; padding: 14px 12px; background: var(--blue); color: #fff; text-align: center; }
+#edHand[hidden], #edPads[hidden], .ed-play [hidden] { display: none; }
+.rec-hand { position: relative; flex: 0 1 300px; min-height: 0; aspect-ratio: 64 / 66; margin-top: 14px; color: var(--ink); }
+.drawing { height: 100%; }
+.drawing svg { width: 100%; height: 100%; transition: opacity 0.2s; }
+.unseen .drawing svg { opacity: 0.45; }
+.rec-hand .tag { --tag: 1.15rem; display: grid; place-items: center; min-width: 46px; min-height: 44px; box-sizing: border-box; transform: translate(-50%, -50%); cursor: pointer; pointer-events: auto; }
+.rec-hand .tag.active { font-size: var(--tag); }
+.rec-hand .tag select { position: absolute; inset: 0; width: 100%; padding: 0; min-height: 0; height: 100%; opacity: 0; cursor: pointer; }
+.rec-hand .tag:focus-within { outline: 3px solid var(--yellow); outline-offset: 2px; }
+#edHand p { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.2; text-wrap: balance; }
+#edHand .rec-tip { font-size: 1rem; font-weight: 500; }
+#edHand.on .rec-tip { visibility: hidden; }
+#edCount { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: color-mix(in srgb, var(--blue) 70%, transparent); color: var(--yellow); font-size: 11rem; font-weight: 900; letter-spacing: -0.06em; line-height: 1; pointer-events: none; }
+#edCount:empty { display: none; }
+
+#edPads { display: flex; gap: 6px; padding: 10px 24px; border-top: 1px solid var(--rule); touch-action: none; user-select: none; -webkit-user-select: none; }
+#edPads button { flex: 1 1 0; display: grid; align-content: center; justify-items: center; min-width: 0; min-height: 72px; padding: 4px; border: 3px solid var(--blue); background: #fff; color: var(--blue); touch-action: none; }
+#edPads button.tone { background: var(--blue); color: #fff; }
+#edPads button.active { border-color: var(--ink); background: var(--yellow); color: var(--ink); }
+#edPads b { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+#edPads small { font-size: 0.85rem; font-weight: 500; white-space: nowrap; }
+
+.ed-play #edRec, #edRecUndo, #edRecDone, #edBpm button { min-height: 56px; border: 2px solid #fff; background: none; color: #fff; font-size: 1.1rem; font-weight: 800; }
+.ed-play #edRec { display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 24px; font-size: 1.25rem; }
+#edRec::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: #e5323e; }
+.recording-open .ed-play { gap: 12px 16px; }
+.recording-open .ed-play > * { flex: none; white-space: nowrap; }
+.recording-open .ed-choice .segmented button { padding-inline: 12px; }
+.recording-open #edRec { min-width: 10rem; border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+.recording-open #edRec::before { background: #c21f2b; }
+.recording-open #edRec.on::before { width: 16px; height: 16px; border-radius: 0; background: currentColor; }
+.recording-open .ed-play #edPlay { min-width: 0; border-color: #fff; background: none; color: #fff; }
+.ed-play { gap: 12px 24px; }
+#edBpm { gap: 10px; white-space: nowrap; }
+#edBpm b { font-size: 1.5rem; font-weight: 900; }
+#edBpm button { width: 48px; min-height: 48px; padding: 0; font-size: 1.5rem; line-height: 1; }
+#edRecUndo { margin-left: auto; padding: 0 8px; border-color: transparent; text-decoration: underline; text-underline-offset: 4px; }
+#edRecUndo:disabled { opacity: 0.45; }
+#edRecDone { padding: 0 18px; }
+
+.ed-play { display: flex; align-items: center; padding: 12px 24px; background: var(--ink); color: #fff; }
 .ed-play #edPlay { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-width: 11rem; min-height: 56px; border-color: var(--yellow); background: var(--yellow); color: var(--ink); font-size: 1.25rem; font-weight: 800; }
 #edPlay::before { content: ''; border: solid transparent; border-width: 9px 0 9px 16px; border-left-color: currentColor; }
 #edPlay.playing::before { width: 16px; height: 16px; border: 0; background: currentColor; }
@@ -111,6 +182,10 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
   .ed-play { flex-wrap: wrap; padding: 12px 16px; }
 }
 @media (max-width: 600px) {
+  .editor .dialog-head { flex-wrap: wrap; }
+  .editor .dialog-head h2 { flex: 1 1 0; }
+  .ed-view { order: 3; flex: 1 1 100%; }
+  .editor .ed-view button { flex: 1; min-height: 44px; }
   .ed-tools { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 8px 10px; padding: 8px 12px; }
   .ed-tools label > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .ed-tools #edNameField, .ed-tools .hint { grid-column: 1 / -1; }
@@ -143,4 +218,62 @@ dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / m
   .grid-wrap { overflow: auto hidden; }
   .ed-play { position: sticky; bottom: 0; z-index: 5; }
   dialog.editor .dialog-head { position: sticky; top: 0; z-index: 6; }
+}
+
+/* Grabar con la mano, en pantallas estrechas. */
+@media (max-width: 1040px) {
+  .recording-open .rec-hand { flex-basis: 210px; }
+  .recording-open .beat-head select { display: none; }
+  .recording-open #edGrid { --label: 6.6rem; }
+  .recording-open .key { padding-left: 10px; }
+  #edPads { padding: 8px 16px; }
+  #edPads b { font-size: 1.1rem; font-stretch: 80%; }
+}
+@media (max-width: 600px) {
+  .recording-open .ed-chords select { display: none; }
+  .recording-open .ed-body { grid-template: auto auto / minmax(0, 1fr); }
+  /* Los botones, antes que la rejilla: se toca sin desplazar el cuadro. */
+  .recording-open #edPads { order: 1; border: 0; }
+  .recording-open .ed-body { order: 2; }
+  .recording-open .ed-play { order: 3; }
+  #edPads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0 12px 10px; }
+  #edPads button { min-height: 54px; }
+  #edPads b { font-size: 1.02rem; }
+  #edPads small { font-size: 0.75rem; }
+  #edHand { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 20px; padding: 18px 12px 10px 34px; text-align: left; }
+  .rec-hand { grid-row: 1 / 3; width: 150px; margin: 0; }
+  .rec-hand .tag { --tag: 0.95rem; min-width: 36px; min-height: 34px; padding: 2px 8px; }
+  #edHand p { align-self: end; font-size: 1rem; }
+  #edHand .rec-tip { align-self: start; font-size: 0.9rem; }
+  #edCount { font-size: 8rem; }
+  .recording-open .ed-play { gap: 8px 6px; }
+  .recording-open #edRec { flex: 1; min-width: 6.8rem; min-height: 50px; padding: 0 10px; }
+  #edBpm [data-i18n='bpmUnit'] { display: none; }
+  #edBpm button { width: 42px; }
+  .ed-play #edRec, #edBpm button { min-height: 50px; }
+  #edBpm > span { position: static; clip-path: none; width: auto; height: auto; }
+  #edBpm { gap: 8px; }
+  #edBpm button { min-height: 44px; }
+  .ed-play:not(.recording-open *) #edPlay { flex: 1 1 0; }
+  .recording-open .ed-play #edPlay { flex: 0 0 auto; padding: 0 14px; }
+  #edRecUndo, #edRecDone { min-height: 44px; padding: 0 4px; font-size: 0.95rem; }
+  #edRecDone { padding: 0 14px; }
+  .recording-open #edCells { order: 1; flex: 1 1 100%; }
+  .recording-open #edCells .segmented { flex: 1; }
+  .recording-open #edCells .segmented button { flex: 1; font-size: 0.95rem; }
+}
+@media (max-width: 600px), (max-height: 600px) {
+  dialog.editor.recording-open[open] { grid-template-rows: repeat(5, max-content); align-content: start; }
+}
+/* Móvil tumbado: solo lo imprescindible para tocar. */
+@media (max-height: 600px) and (min-width: 601px) {
+  dialog.editor.recording-open .dialog-head { position: static; }
+  .recording-open .ed-chords { display: none; }
+  .recording-open #edPads { order: 1; border: 0; }
+  .recording-open #edPads button { min-height: 60px; }
+  .recording-open .ed-body { order: 2; border-top: 2px solid var(--ink); }
+  .recording-open .ed-play { order: 3; padding: 6px 16px; gap: 6px 10px; }
+  .recording-open .ed-play button { min-height: 44px; }
+  .recording-open #edCells > span, #edBpm [data-i18n='bpmUnit'] { display: none; }
+  .recording-open .rec-hand { flex-basis: 160px; }
 }

@@ -142,6 +142,7 @@ export class HandTracker {
       frame.height = h;
     }
     frame.getContext('2d').drawImage(video, 0, 0, w, h);
+    this.frameTime = performance.now();
     const rw = Math.round(w * REGION_WIDTH);
     const now = performance.now();
     const hands = {};

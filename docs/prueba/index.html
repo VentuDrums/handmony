@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Handmony (prueba)</title>
-  <meta name="robots" content="noindex">
+<meta name="robots" content="noindex">
   <meta name="theme-color" content="#0b4bd6">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
@@ -232,6 +232,10 @@
   <dialog id="editorDialog" class="config editor" aria-labelledby="editorTitle">
     <form method="dialog" class="dialog-head">
       <h2 id="editorTitle" data-i18n="patternEditor"></h2>
+      <div class="ed-view" role="group">
+        <button type="button" data-ed-view="bars" data-i18n="viewBars"></button>
+        <button type="button" data-ed-view="staff" data-i18n="viewStaff"></button>
+      </div>
       <button value="close" data-i18n="close"></button>
     </form>
     <div class="ed-tools">
@@ -252,13 +256,29 @@
       <select id="edRoot"></select>
       <select id="edQuality"></select>
     </div>
-    <div class="grid-wrap">
-      <div id="edGrid"></div>
-      <p class="hint" id="edHelp" data-i18n="gridHelp"></p>
+    <div class="ed-body">
+      <div id="edHand" hidden>
+        <div class="rec-hand"><div class="drawing"></div></div>
+        <p id="edRecStatus" aria-live="polite"></p>
+        <p class="rec-tip" data-i18n="recChangeNote"></p>
+        <b id="edCount" aria-hidden="true"></b>
+      </div>
+      <div class="grid-wrap">
+        <div id="edGrid"></div>
+        <div id="edStaff" hidden></div>
+        <p class="hint" id="edHelp"></p>
+      </div>
     </div>
     <div id="edAdd"></div>
+    <div id="edPads" role="group" hidden></div>
     <div class="ed-play">
+      <button id="edRec"></button>
       <button id="edPlay"></button>
+      <div class="ed-choice" id="edBpm" role="group" hidden>
+        <button data-bpm="-1">−</button>
+        <span><b id="edBpmValue"></b> <span data-i18n="bpmUnit"></span></span>
+        <button data-bpm="1">+</button>
+      </div>
       <div class="ed-choice" id="edCells"><span data-i18n="cellsLabel"></span><div class="segmented" role="group"></div></div>
       <div class="ed-choice" id="edLength"><span data-i18n="allNotes"></span>
         <div class="segmented" role="group">
@@ -266,6 +286,8 @@
           <button data-ed-legato="true" data-i18n="legato"></button>
         </div>
       </div>
+      <button id="edRecUndo" data-i18n="undo" hidden></button>
+      <button id="edRecDone" data-i18n="recDone" hidden></button>
     </div>
   </dialog>
 </body>

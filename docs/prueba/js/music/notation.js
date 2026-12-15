@@ -27,6 +27,13 @@ export function writtenNotes(chord, midiNotes, spelling = 'mixed') {
   });
 }
 
+// Nota escrita a partir de su nombre (Mi♭, Fa♯…), para las que no son del acorde.
+export function writtenAs(midi, name) {
+  const letter = LETTERS.indexOf(name.replace(/[♯♭]+/, ''));
+  const alter = name.split('♯').length - name.split('♭').length;
+  return { midi, step: ((midi - alter - NATURAL_PC[letter]) / 12 - 5) * 7 + letter, alter };
+}
+
 // Colocación de las cabezas y alteraciones para que no se pisen.
 // - shifted: la cabeza va a la derecha porque está a un grado de la anterior (Do-Re).
 // - column: columna de la alteración (0 = pegada a la nota).

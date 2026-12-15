@@ -1,6 +1,8 @@
 // Ajustes de la app: valores por defecto, validación y guardado en el navegador.
 import { SCALES, QUALITIES, INVERSIONS } from './music/theory.js';
 import { PATTERNS, patternsFor } from './music/patterns.js';
+import { ROWS } from './music/custom-patterns.js';
+import { FINGERS } from './hands/finger-keys.js';
 import { METERS } from './music/timing.js';
 import { ASSIGNABLE } from './hands/gestures.js';
 import { SOUNDS, BASS_SOUNDS } from './audio/instruments.js';
@@ -63,6 +65,9 @@ export const DEFAULTS = Object.freeze({
   click: true,
   metronomeVolume: 0.6,
   countIn: false,
+
+  // Nota que toca cada dedo al grabar un patrón con la mano (filas del editor).
+  fingerRows: { thumb: 'B', index: '0', middle: '1', ring: '2', pinky: '3' },
 
   backdrop: 'tint',
   handStyle: 'cutout',
@@ -133,6 +138,7 @@ export function sanitize(saved) {
     click: pick(s.click, isBool, DEFAULTS.click),
     metronomeVolume: pick(s.metronomeVolume, isUnit, DEFAULTS.metronomeVolume),
     countIn: pick(s.countIn, isBool, DEFAULTS.countIn),
+    fingerRows: Object.fromEntries(FINGERS.map((f) => [f, pick(s.fingerRows?.[f], (v) => ROWS.some((r) => r.id === v), DEFAULTS.fingerRows[f])])),
     backdrop: pick(s.backdrop, (v) => BACKDROPS.includes(v), DEFAULTS.backdrop),
     handStyle: pick(s.handStyle, (v) => HAND_STYLES.includes(v), DEFAULTS.handStyle),
     ink: pick(s.ink, (v) => Object.hasOwn(INKS, v), DEFAULTS.ink),

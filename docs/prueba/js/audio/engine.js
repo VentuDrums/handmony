@@ -45,6 +45,8 @@ export class AudioEngine {
     this.metronomeVolume = 0.6;
     this.countInEnabled = false;
     this.countInUntil = null; // unidad en la que acaba la cuenta previa
+    this.recording = false; // grabando un patrón: el click suena siempre
+    this.skip = new Set(); // notas que ya ha tocado la mano y no hay que repetir: 'evento:unidad'
     this.phase = 0; // unidad en la que empieza el compás
     this.lastScheduled = -1; // última unidad preparada por el reloj
     this.held = { chord: [], bass: [] }; // notas que mantiene el bloque sostenido
@@ -65,8 +67,17 @@ export class AudioEngine {
     this.clickLog = []; // clicks: { unit, step, accent, countIn }
   }
 
-  async start() {
-    if (this.ready) return;
+  // Varias pulsaciones seguidas al abrir la app comparten un solo arranque: con dos, el segundo
+  // cortaba lo que ya sonaba.
+  start() {
+    this.starting ??= this.boot().catch((err) => {
+      this.starting = null; // se podrá volver a intentar
+      throw err;
+    });
+    return this.starting;
+  }
+
+  async boot() {
     await Tone.start();
     Tone.context.lookAhead = LOOK_AHEAD;
     this.out = new Tone.Gain(this.volume ** 2).toDestination();
@@ -172,17 +183,54 @@ export class AudioEngine {
   // Con fromStart, el compás empieza de nuevo en la siguiente unidad del reloj.
   playNow(voicing, label, fromStart = false) {
     if (!this.ready) return;
+    if (this.countInUntil !== null && !fromStart) {
+      this.pending = { ...this.pending, voicing, label };
+      return;
+    }
     if (fromStart) this.phase = this.lastScheduled + 1;
     this.pending = null;
     this.countInUntil = null;
-    this.applyNow(voicing, label);
+    this.applyNow(voicing, label, false);
+  }
+
+  // Grabar en el editor: un compás de clicks y el patrón empieza a dar vueltas con el metrónomo.
+  // Devuelve la unidad en la que empieza el primer compás.
+  startRecording(voicing, label) {
+    this.silence();
+    this.recording = true;
+    this.skip.clear();
+    this.phase = this.lastScheduled + 1;
+    this.countInUntil = this.phase + METERS[this.meter].steps;
+    this.pending = { voicing, label, unit: this.countInUntil };
+    return this.countInUntil;
+  }
+
+  // Una nota tocada a mano: suena hasta que se suelta con release(). Devuelve lo que hay que soltar.
+  press(what, voicing) {
+    const voice = this.ready && this.voices[partOf(what)];
+    if (!voice) return null;
+    const notes = notesForEvent(what, voicing);
+    voice.inst.triggerAttack(this.toNotes(notes), Tone.immediate(), 0.8);
+    this.auditioned = notes;
+    return { inst: voice.inst, notes };
+  }
+
+  release(sound) {
+    if (sound && !sound.inst.disposed) sound.inst.triggerRelease(this.toNotes(sound.notes), Tone.immediate());
+  }
+
+  // Unidad del reloj que se estaba oyendo hace `msAgo` (los altavoces van algo por detrás del reloj).
+  heardUnit(msAgo = 0) {
+    const raw = Tone.context.rawContext;
+    const delay = raw._nativeContext?.outputLatency ?? raw.outputLatency ?? 0;
+    return this.unitAt(Math.max(0, Tone.immediate() - delay - msAgo / 1000));
   }
 
   // El acorde entra ya: si se reinicia el patrón, desde la siguiente unidad; si no, corrigiendo
   // al momento lo que suena o está a punto de sonar.
-  applyNow(voicing, label) {
+  applyNow(voicing, label, restart = this.restartOnChange) {
     const wasPlaying = this.voicing !== null;
-    if (this.restartOnChange && wasPlaying && !PATTERNS[this.pattern].sustain) {
+    if (restart && wasPlaying && !PATTERNS[this.pattern].sustain) {
       this.cutActive(Tone.immediate());
       this.phase = this.lastScheduled + 1;
     } else {
@@ -384,7 +432,7 @@ export class AudioEngine {
     const step = stepOf(unit, this.phase, this.meter);
     const countingIn = this.countInUntil !== null && unit < this.countInUntil;
     if (step % beat === 0) {
-      if (this.metronome || countingIn) {
+      if (this.metronome || this.recording || countingIn) {
         this.click.triggerAttackRelease(step === 0 ? 'C6' : 'G5', 0.03, time, step === 0 ? 1 : 0.6);
         this.clickLog.push({ unit, step, accent: step === 0, countIn: countingIn });
         if (this.clickLog.length > MAX_LOG) this.clickLog.shift();
@@ -393,7 +441,9 @@ export class AudioEngine {
     }
 
     if (!this.voicing || PATTERNS[this.pattern].sustain) return;
-    for (const ev of notesForStep(this.pattern, step, this.voicing)) this.play(ev, time, unit, step, 'note');
+    for (const ev of notesForStep(this.pattern, step, this.voicing)) {
+      if (!this.skip.delete(`${ev.what}:${unit}`)) this.play(ev, time, unit, step, 'note');
+    }
   }
 
   toNotes(midiNotes) {

@@ -10,7 +10,10 @@ import {
   ROWS, SUBDIVISIONS, cellPositions, toEditable, emptyPattern, savePatterns, patternLabel, setSubdivision,
   addNote, removeNote, removeRow, moveNote, noteAt, lengthOf, setAllLengths, commonLength, rowEvent,
 } from '../music/custom-patterns.js';
+import { writtenNotes, writtenAs } from '../music/notation.js';
+import { drawStaff } from './pattern-staff.js';
 import { handIcon } from './hand-icons.js';
+import { initRecorder } from './pattern-recorder.js';
 
 const $ = (sel) => document.querySelector(sel);
 const DELETE_CONFIRM_MS = 3000;
@@ -32,10 +35,12 @@ const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0
 // settings y patterns se modifican aquí. onChange(): ajustes o patrones cambiados.
 // preview(id, voicing, nombre, desdeElPrincipio) hace sonar un patrón en bucle; stopPreview() para; position() dice
 // por qué unidad del compás va; audition(evento, voicing) hace sonar una nota suelta.
-export function initPatternEditor({ settings, patterns, notation, onChange, preview, stopPreview, position, audition }) {
+// live: sonido y cámara para grabar con la mano (ver pattern-recorder.js).
+export function initPatternEditor({ settings, patterns, notation, onChange, preview, stopPreview, position, audition, live }) {
   const dialog = $('#editorDialog');
   const grid = $('#edGrid');
   let selected = null; // id del patrón que se ve
+  let view = 'bars'; // 'bars' | 'staff': el mismo patrón, en barras o escrito
   let previewing = false;
   let chord = { root: 0, quality: 'maj' }; // acorde con el que se ve y se escucha
   let confirming = null; // borrar pide un segundo toque
@@ -99,15 +104,15 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
   function visibleRows() {
     const base = always();
     return ROWS.map((r) => r.id)
-      .filter((id) => base.includes(id) || shown.has(id) || used(id))
+      .filter((id) => base.includes(id) || shown.has(id) || used(id) || recorder.rows().includes(id))
       .map(rowInfo)
       .sort((a, b) => a.bass - b.bass || b.midi - a.midi);
   }
 
   // Botones para añadir o quitar filas: notas de la escala que no están en el acorde, notas del bajo y otras.
   function renderAdd() {
-    $('#edAdd').hidden = !custom();
-    if (!custom()) return;
+    $('#edAdd').hidden = !custom() || view === 'staff' || recorder.open;
+    if ($('#edAdd').hidden) return;
     const base = always();
     const extra = (id) => !base.includes(id) && (shown.has(id) || used(id));
     const groups = {
@@ -131,8 +136,8 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
       const chords = handChords();
       if (chords.length && !chords.some(({ entry }) => isChord(entry.chord))) ({ chord } = chords[0].entry);
     }
+    if (!dialog.open) dialog.showModal(); // antes de dibujar: el pentagrama necesita las medidas
     render();
-    if (!dialog.open) dialog.showModal();
   }
 
   // Cambia el patrón que se ve: ni las filas añadidas ni lo que se puede deshacer pasan de uno a otro.
@@ -157,10 +162,11 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
     $('#edDuplicate').textContent = t(editable ? 'duplicateOwn' : 'duplicatePattern');
     $('#edDuplicate').classList.toggle('primary', !editable);
     $('#edReadonlyHint').hidden = Boolean(editable);
-    $('#edHelp').hidden = !editable;
     $('#edNameField').hidden = !editable;
     if (editable) $('#edName').value = editable.name;
     renderChords();
+    source = editable ?? toEditable(selected, '');
+    recorder.render(); // antes de la rejilla: decide el ancho que le queda
     renderGrid();
     $('#edPlay').textContent = t(previewing ? 'stop' : 'listen');
     $('#edPlay').classList.toggle('playing', previewing);
@@ -202,26 +208,69 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
       <div class="lanes">${lanes}<div class="playhead" hidden><i></i></div></div>`;
     bars = [...grid.querySelectorAll('.bar')].map((el) => ({ el, start: Number(el.dataset.unit), length: Number(el.dataset.length) }));
 
+    document.querySelectorAll('[data-ed-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.edView === view));
+    grid.hidden = view === 'staff';
+    $('#edStaff').hidden = view !== 'staff';
     renderAdd();
     $('#edUndo').disabled = !undo.length;
     const all = new Set(subdivisions).size === 1 ? subdivisions[0] : null;
-    $('#edCells').hidden = !editable;
+    $('#edCells').hidden = !editable || (view === 'staff' && !recorder.open);
+    $('#edCells > span').textContent = t(recorder.open ? 'snapLabel' : 'cellsLabel');
     $('#edCells .segmented').innerHTML = GRIDS[compound ? 'compound' : 'simple']
       .map((n) => `<button data-cells="${n}" aria-pressed="${n === all}">${t(`cells${compound ? 'C' : ''}_${n}`)}</button>`).join('');
-    $('#edLength').hidden = !editable;
+    $('#edLength').hidden = !editable || recorder.open;
     const common = commonLength(source);
     document.querySelectorAll('[data-ed-legato]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.edLegato === String(common));
       b.disabled = !Object.keys(source.cells).length;
     });
+    $('#edHelp').textContent = t(view === 'staff' ? 'staffHelp' : 'gridHelp');
+    $('#edHelp').hidden = recorder.open || (view === 'bars' && !editable);
+    if (view === 'staff') renderStaff();
     showPosition();
+  }
+
+  // ---------- Pentagrama ----------
+  // Notas escritas de una fila en el acorde elegido. Las del acorde, con la ortografía del acorde.
+  function writtenRow(id) {
+    const v = voicing();
+    const spelling = spellingForChord(settings, chord);
+    const bass = partOf(rowEvent(id)) === 'bass';
+    const own = id === 'P' ? { root: chord.root, quality: '5' } : chord;
+    const tones = QUALITIES[own.quality].intervals.map((i) => pc(own.root + i));
+    return notesForEvent(rowEvent(id), v).map((sounding) => {
+      const midi = sounding + (bass ? 0 : 12); // arriba se escribe una octava más agudo
+      if (tones.includes(pc(midi))) return writtenNotes(own, [midi], spelling)[0];
+      return writtenAs(midi, degreeName(chord.root, pc(midi), Number(id.slice(1)), 'latin', spelling));
+    });
+  }
+
+  // Nombre debajo de las notas: el del acorde si suena entero; si no, el de cada nota.
+  function namesOf(rows) {
+    if (rows.includes('C')) return label();
+    return [...new Set(rows.map(rowInfo).sort((a, b) => a.midi - b.midi).map((r) => r.bar ?? r.title))].join(' ');
+  }
+
+  function renderStaff() {
+    const wrap = $('.grid-wrap');
+    // En pantallas pequeñas se desplaza el cuadro entero: el pentagrama lleva su tamaño.
+    const fits = getComputedStyle(wrap).overflowY !== 'hidden';
+    const drawn = drawStaff($('#edStaff'), {
+      pattern: source,
+      notesOf: writtenRow,
+      nameOf: namesOf,
+      label: escapeHtml(t('staffLabel', { name: custom()?.name ?? patternLabel(selected, t) })),
+      height: fits ? wrap.clientHeight - 64 : null, // deja sitio al texto de debajo
+    });
+    bars = drawn.bars;
+    if (drawn.ringing) $('#edHelp').textContent = `${t('staffRinging')} ${t('staffHelp')}`;
   }
 
   // Mientras suena: una línea recorre el compás y las notas que suenan se encienden.
   function showPosition() {
     const at = previewing ? position() : null;
     const { steps } = METERS[settings.meter];
-    const line = grid.querySelector('.playhead');
+    const line = (view === 'staff' ? $('#edStaff') : grid).querySelector('.playhead');
     if (line) {
       line.hidden = at === null;
       if (at !== null) line.firstChild.style.left = `${(at / steps) * 100}%`;
@@ -230,8 +279,69 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
   }
   function followPlayback() {
     showPosition();
+    recorder.frame();
     if (previewing) requestAnimationFrame(followPlayback);
   }
+
+  // ---------- Grabar ----------
+  // Notas que se pueden tocar: el bajo, el acorde entero y, de grave a aguda, las del acorde y la escala.
+  function playable() {
+    const ids = ROWS.map((r) => r.id).filter((id) => always().includes(id) || shown.has(id) || used(id) || recorder.rows().includes(id)
+      || (/^m/.test(id) && !rowInfo(id).inChord));
+    return ids.map(rowInfo)
+      .map((r) => ({ ...r, pad: r.id === 'B' ? t('padBass') : r.title, detail: ['B', 'C'].includes(r.id) ? r.bar : r.detail }))
+      .sort((a, b) => b.bass - a.bass || (b.id === 'C') - (a.id === 'C') || a.midi - b.midi);
+  }
+
+  let createdToRecord = null; // { id, from }: patrón nuevo que se quita si al final no se graba nada
+  const recorder = initRecorder({
+    settings,
+    live,
+    editor: {
+      pattern: custom,
+      voicing,
+      playable,
+      renderGrid,
+      snapshot: () => snapshot(),
+      restore: (json) => restore(json),
+      remember: (before) => remember(before),
+      canUndo: () => undo.length > 0,
+      undo: () => { if (undo.length) restore(undo.pop()); },
+      settingsChanged: onChange,
+      // Nota apuntada: el motor ya la tiene y solo hay que dibujarla.
+      written: () => {
+        savePatterns(patterns);
+        renderGrid();
+      },
+      enterRecording: () => {
+        endPreview();
+        if (custom()) render();
+        else {
+          const from = selected;
+          createPattern();
+          createdToRecord = { id: selected, from };
+        }
+      },
+      leaveRecording: () => {
+        endPreview();
+        if (createdToRecord?.id === selected && !Object.keys(custom().cells).length) {
+          patterns.splice(patterns.indexOf(custom()), 1);
+          choose(createdToRecord.from);
+        }
+        createdToRecord = null;
+        changed();
+      },
+      startRecording: () => {
+        if (!previewing) requestAnimationFrame(followPlayback);
+        previewing = true;
+        return live.record(selected, voicing(), label());
+      },
+      stopRecording: () => {
+        endPreview();
+        changed();
+      },
+    },
+  });
 
   // ---------- Cambios ----------
   const snapshot = () => JSON.stringify({ cells: custom().cells, lengths: custom().lengths, subdivisions: custom().subdivisions, legato: custom().legato });
@@ -292,14 +402,15 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
     open();
   });
   $('#edPattern').addEventListener('change', (e) => select(e.target.value));
-  $('#edNew').addEventListener('click', () => {
+  function createPattern() {
     const p = emptyPattern(settings.meter, t('newPatternName', { n: patterns.filter((x) => x.meter === settings.meter).length + 1 }));
     patterns.push(p);
     choose(p.id);
     savePatterns(patterns);
     if (previewing) startPreview();
     changed();
-  });
+  }
+  $('#edNew').addEventListener('click', createPattern);
   $('#edDuplicate').addEventListener('click', () => {
     const p = toEditable(selected, t('copyName', { name: patternLabel(selected, t) }).slice(0, 40));
     const rows = shown;
@@ -394,7 +505,7 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
   grid.addEventListener('pointerdown', (e) => {
     const grip = e.target.closest('.grip');
     const cell = e.target.closest('.cell');
-    if ((!grip && !cell) || drag || !custom() || e.button > 0 || !e.isPrimary) return;
+    if ((!grip && !cell) || drag || recorder.recording || !custom() || e.button > 0 || !e.isPrimary) return;
     e.preventDefault();
     const { row } = (grip?.parentElement ?? cell).dataset;
     const before = snapshot();
@@ -460,7 +571,7 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
       return;
     }
     const cell = e.target.closest('.cell');
-    if (!cell || !custom() || e.detail !== 0) return;
+    if (!cell || !custom() || recorder.recording || e.detail !== 0) return;
     const { row } = cell.dataset;
     const unit = Number(cell.dataset.unit);
     const here = noteAt(custom(), row, unit);
@@ -470,7 +581,7 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
   });
   grid.addEventListener('keydown', (e) => {
     const cell = e.target.closest('.cell');
-    if (!cell || !custom() || !e.shiftKey || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    if (!cell || !custom() || recorder.recording || !e.shiftKey || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
     const { row } = cell.dataset;
     const start = noteAt(custom(), row, Number(cell.dataset.unit));
     if (start === null) return;
@@ -510,6 +621,18 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
     setChord(chordForGesture(settings, gesture).chord);
     hear('C');
   });
+  $('.ed-view').addEventListener('click', (e) => {
+    const next = e.target.closest('[data-ed-view]')?.dataset.edView;
+    if (!next || next === view) return;
+    view = next;
+    $('.grid-wrap').scrollTo(0, 0);
+    render();
+  });
+  $('#edStaff').addEventListener('click', (e) => {
+    const note = e.target.closest('.ed-note');
+    if (note) for (const row of note.dataset.rows.split(' ')) audition(rowEvent(row), voicing());
+  });
+  window.addEventListener('resize', () => { if (dialog.open && (view === 'staff' || recorder.open)) render(); });
   $('#edRoot').addEventListener('change', (e) => setChord({ ...chord, root: Number(e.target.value) }));
   $('#edQuality').addEventListener('change', (e) => setChord({ ...chord, quality: e.target.value }));
   $('#edPlay').addEventListener('click', () => {
@@ -518,9 +641,13 @@ export function initPatternEditor({ settings, patterns, notation, onChange, prev
     render();
   });
   dialog.addEventListener('close', () => {
+    recorder.leave();
     endPreview();
     onChange();
   });
 
-  return { open };
+  for (const [way, text] of [['-1', 'slower'], ['1', 'faster']]) $(`[data-bpm="${way}"]`).setAttribute('aria-label', t(text));
+  $('#edPads').setAttribute('aria-label', t('recPads'));
+
+  return { open, onHands: recorder.onHands, get recorderOpen() { return recorder.open; } };
 }
