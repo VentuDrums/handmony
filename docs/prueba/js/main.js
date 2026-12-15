@@ -482,15 +482,22 @@ const editor = initPatternEditor({
   settings,
   patterns: customPatterns,
   onChange: onSettingsChange,
-  preview: async (id, chord) => {
+  notation: NOTATION,
+  preview: async (id, voicing, name, fromStart) => {
     await engine.start();
+    if (fromStart) engine.silence(); // lo que tocaran las manos
     state.previewPattern = id;
     syncEngine();
-    engine.playNow(voiceChord(chord, settings.inversion, settings.bassFollows, keyOf(settings)), chord.name);
+    engine.playNow(voicing, name, fromStart);
+  },
+  audition: async (what, voicing) => {
+    await engine.start();
+    engine.audition(what, voicing);
   },
   position: () => {
     const { steps } = METERS[settings.meter];
-    return engine.ready ? (((engine.unitAt(Tone.immediate()) - engine.phase) % steps) + steps) % steps : null;
+    const unit = engine.ready ? engine.unitAt(Tone.immediate()) - engine.phase : -1;
+    return unit < 0 ? null : unit % steps; // null: el compás aún no ha empezado
   },
   // Al dejar de escuchar vuelve lo que tocaban las manos.
   stopPreview: () => {

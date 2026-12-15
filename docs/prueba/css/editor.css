@@ -1,9 +1,9 @@
 /* Editor de patrones: comparte el marco de Configuración (config.css) y va después.
-   Herramientas arriba, la rejilla en medio (lo único que se desplaza) y escuchar abajo, en la banda negra. */
+   Herramientas y acorde arriba, las barras en medio (lo único que se desplaza) y escuchar abajo, en la banda negra. */
 dialog.editor { width: min(1240px, calc(100vw - 48px)); }
-dialog.editor[open] { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+dialog.editor[open] { grid-template: auto auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
 
-.ed-tools { display: grid; grid-template-columns: 6.2rem minmax(0, 1.1fr) minmax(0, 1.1fr) auto; align-items: end; gap: 12px; padding: 14px 24px; }
+.ed-tools { display: grid; grid-template-columns: 6.2rem minmax(0, 1.1fr) minmax(0, 1.1fr) auto; align-items: end; gap: 12px; padding: 12px 24px 8px; }
 .ed-tools label { display: grid; gap: 4px; color: var(--ink); font-size: 1rem; font-weight: 700; }
 .ed-tools label[hidden] { display: none; }
 #edName { font: inherit; font-weight: 600; min-width: 0; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink); }
@@ -12,43 +12,77 @@ dialog.editor[open] { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1
 .ed-buttons button { min-height: 48px; padding: 8px 16px; font-weight: 700; white-space: nowrap; }
 .ed-buttons .confirm { border-color: #b3261e; background: #b3261e; color: #fff; }
 
-.grid-wrap { overflow: auto; overscroll-behavior: contain; border-top: 2px solid var(--ink); background: var(--paper); }
-#edGrid {
-  --label: 12.5rem; --gap: 4px;
-  width: 100%; min-width: calc(var(--label) + var(--beats) * var(--most) * 41px); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 1rem;
-}
-#edGrid th { padding: 0 12px 0 24px; color: var(--ink); text-align: left; font-weight: 700; line-height: 1.15; }
-#edGrid .corner { width: var(--label); }
-#edGrid thead th { position: sticky; top: 0; z-index: 2; padding-block: 8px; background: var(--paper); border-bottom: 1px solid var(--rule); }
-#edGrid thead .corner { left: 0; z-index: 3; }
-#edGrid tbody th[scope='row'] { height: 48px; position: sticky; left: 0; z-index: 1; background: var(--paper); }
-.beat-title { display: flex; align-items: center; gap: 10px; }
-#edGrid thead .beat-head { padding-inline: 8px; }
-.beat-number { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
-.beat-head select { min-height: 44px; padding-block: 4px; font-size: 0.95rem; }
-.beat-head select:disabled { border-color: transparent; background-image: none; opacity: 1; padding-left: 0; }
+.ed-chords { display: flex; align-items: center; gap: 6px; padding: 0 24px 10px; }
+.ed-chords > b { margin-right: 8px; font-weight: 800; }
+#edChords { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#edChords button { flex: none; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 14px 0 6px; border: 0; background: none; }
+#edChords button:hover { background: var(--paper-2); }
+#edChords button[aria-pressed='true'] { background: var(--yellow); }
+#edChords button:focus-visible { outline-offset: -3px; }
+#edChords .hand-icon { width: 2.1rem; height: 2.2rem; }
+#edChords b { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; }
+.config .ed-chords select { width: auto; min-height: 48px; }
+.config #edQuality { max-width: 11rem; }
 
-#edGrid td { padding: 2px 8px; border-left: 2px solid var(--ink); }
-#edGrid .group-start :is(td, th) { padding-top: 10px; }
-.beat-cells { display: flex; gap: var(--gap); }
-/* touch-action: none → con el dedo, arrastrar sobre las casillas pinta en vez de desplazar. */
-.cell { flex: 1; min-width: 0; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: var(--paper-2); touch-action: none; user-select: none; -webkit-user-select: none; }
-/* La primera casilla de cada pulso, algo más oscura: se cuenta de un vistazo. */
-.cell:first-child { background: #d3daea; }
-.cell:hover:not(:disabled, .on) { background: #bcc7de; }
-.cell.on { background: var(--blue); }
+.grid-wrap { overflow: auto; overscroll-behavior: contain; border-top: 2px solid var(--ink); background: var(--paper); container-type: inline-size; }
+#edGrid { --label: 9rem; min-width: calc(var(--label) + 16px + var(--beats) * var(--most) * 41px); }
+#edGrid .lane { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); height: 44px; padding-right: 16px; }
+#edGrid .heads { position: sticky; top: 0; z-index: 4; height: 44px; background: var(--paper); }
+.corner { position: sticky; left: 0; z-index: 1; background: var(--paper); }
+.track { position: relative; display: grid; grid-template-columns: repeat(var(--beats), minmax(0, 1fr)); }
+.lanes { position: relative; }
+.lane.bass:not(.lane.bass ~ .lane.bass) { margin-top: 8px; }
+
+.beat-head { display: flex; align-items: center; gap: 6px; padding-left: 8px; min-width: 0; }
+.beat-number { font-size: 1.7rem; font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+.config .beat-head select { field-sizing: content; width: auto; max-width: 100%; min-width: 0; min-height: 44px; padding: 4px 24px 4px 6px; border-color: transparent; background-color: transparent; color: var(--graphite); font-size: 0.95rem; font-weight: 500; background-position: right 6px center; background-size: 11px; }
+.config .beat-head select:hover:not(:disabled) { border-color: var(--rule); }
+.config .beat-head select:disabled { background-image: none; opacity: 1; }
+
+.key { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 0; padding: 0 10px 0 24px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: var(--paper); color: var(--ink); font-size: 1.05rem; text-align: left; white-space: nowrap; }
+.key b { font-weight: 700; }
+.key small { color: var(--graphite); font-size: 0.88rem; }
+.tone .key { border-bottom-color: #fff; background: var(--blue); color: #fff; }
+.tone .key b { font-weight: 800; }
+.tone .key small { color: #fff; }
+.key:hover { background: var(--paper-2); }
+.tone .key:hover { background: color-mix(in srgb, var(--blue) 86%, #000); }
+.key:active { background: var(--yellow) !important; color: var(--ink); }
+
+.beat-cells { display: flex; box-shadow: inset 2px 0 var(--ink); }
+/* touch-action: none → con el dedo, arrastrar sobre las casillas dibuja en vez de desplazar. */
+.cell { flex: 1; min-width: 0; min-height: 0; padding: 0; border: solid #fff; border-width: 0 0 1px 2px; border-radius: 0; background: #eef1f8; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cell:first-child { border-left-color: var(--ink); }
+.tone .cell { background: #d6def0; }
+.cell:hover:not(:disabled) { background: #c3cde3; }
 .cell:disabled { opacity: 1; cursor: default; }
-.cell.now:not(.on) { background: #f4e6ae; }
-.cell.now.on { background: var(--yellow); box-shadow: inset 0 0 0 3px var(--ink); }
-.cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.cell:focus-visible { position: relative; z-index: 2; outline: 3px solid var(--ink); outline-offset: -3px; }
 
-#edGrid .group-toggle th { padding: 10px 0 2px; }
-.group-toggle button { position: sticky; left: 12px; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: 0; background: none; font-size: 1rem; font-weight: 700; }
-.group-toggle button:hover { background: var(--paper-2); }
-.group-toggle button::before { content: ''; width: 9px; height: 9px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(-45deg); transition: transform 0.15s var(--out); }
-.group-toggle button[aria-expanded='true']::before { transform: translateY(-3px) rotate(45deg); }
-#edGrid tr[hidden] { display: none; }
-#edHelp { position: sticky; left: 0; max-width: min(72ch, 100cqw); margin: 12px 0 20px; padding: 0 24px; font-size: 1rem; }
+/* Las barras no reciben el toque (lo recibe la casilla de debajo); su borde derecho, sí. */
+.bar { position: absolute; top: 2px; bottom: 3px; z-index: 1; margin-left: 2px; box-sizing: border-box; border: 3px solid var(--blue); border-radius: 4px; background: #fff; color: var(--blue); font-style: normal; pointer-events: none; translate: 0; max-width: calc(100% - 2px); }
+.bar { clip-path: inset(0 2px 0 0 round 4px); }
+.tone .bar { background: var(--blue); color: #fff; }
+.bar span { position: absolute; inset: 0 12px 0 6px; display: flex; align-items: center; overflow: hidden; font-weight: 800; white-space: nowrap; }
+.bar.open { border-right-style: dashed; }
+.bar.now { border-color: var(--ink); background: var(--yellow); color: var(--ink); }
+.grip { position: absolute; top: -3px; bottom: -3px; right: -3px; width: min(26px, 45%); pointer-events: auto; touch-action: none; cursor: ew-resize; }
+.grip::after { content: ''; position: absolute; right: 7px; top: 28%; bottom: 28%; width: 3px; border-radius: 2px; background: currentColor; opacity: 0.6; }
+
+.playhead { position: absolute; z-index: 2; inset: 0 16px 0 var(--label); pointer-events: none; }
+.playhead[hidden] { display: none; }
+.playhead i { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--ink); }
+
+#edAdd { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 8px 24px; border-top: 1px solid var(--rule); }
+#edAdd[hidden] { display: none; }
+.add-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.add-group > b { margin-right: 4px; font-weight: 700; }
+.add-group button { min-width: 52px; min-height: 46px; padding: 4px 10px; border: 2px solid var(--blue); background: #fff; color: var(--blue); font-weight: 800; }
+.add-group button::before { content: '+ '; }
+.add-group button:hover { background: var(--paper-2); }
+.add-group button[aria-pressed='true'] { background: var(--blue); color: #fff; }
+.add-group button[aria-pressed='true']::before { content: '✓ '; }
+#edHelp { position: sticky; left: 0; max-width: min(84ch, 100cqw); box-sizing: border-box; margin: 10px 0 14px; padding: 0 24px; font-size: 1rem; }
+#edHelp[hidden] { display: none; }
 
 .ed-play { display: flex; align-items: center; gap: 12px 32px; padding: 12px 24px; background: var(--ink); color: #fff; }
 .ed-play #edPlay { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-width: 11rem; min-height: 56px; border-color: var(--yellow); background: var(--yellow); color: var(--ink); font-size: 1.25rem; font-weight: 800; }
@@ -62,29 +96,51 @@ dialog.editor[open] { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1
 #edLength[hidden] { display: none; }
 .ed-play button:focus-visible { outline-color: #fff; }
 
+.ed-choice[hidden] { display: none; }
+.ed-choice .segmented button:disabled { opacity: 0.5; }
+
 @media (max-width: 1040px) {
   dialog.editor { width: calc(100vw - 24px); }
   .ed-tools { grid-template-columns: 6.2rem minmax(0, 1fr) minmax(0, 1fr); padding: 12px 16px; }
   .ed-buttons { grid-column: 1 / -1; }
-  #edGrid { --label: 10rem; }
-  .beat-title { gap: 6px; }
-  .beat-head select { padding: 4px 20px 4px 7px; font-size: 0.85rem; font-stretch: 78%; background-position: right 6px center; background-size: 10px; }
-  #edGrid th { padding-left: 16px; }
+  .ed-chords { padding: 0 16px 10px; }
+  #edGrid { --label: 8.4rem; }
+  .key { padding-left: 16px; }
+  .config .beat-head select { font-size: 0.85rem; font-stretch: 80%; padding-right: 20px; }
+  #edAdd, #edHelp { padding-inline: 16px; }
+  .ed-play { flex-wrap: wrap; padding: 12px 16px; }
 }
 @media (max-width: 600px) {
-  .ed-tools { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 8px 10px; }
+  .ed-tools { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 8px 10px; padding: 8px 12px; }
+  .ed-tools label > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .ed-tools #edNameField, .ed-tools .hint { grid-column: 1 / -1; }
-  .ed-buttons button { flex: 1 1 auto; padding: 8px 6px; font-size: 0.92rem; }
-  #edGrid { --label: 6.6rem; min-width: calc(var(--label) + var(--beats) * var(--most) * 40px); font-size: 0.9rem; }
-  #edGrid th { padding: 0 6px 0 12px; }
-  .beat-number { font-size: 1.6rem; }
-  .beat-title { gap: 6px; }
-  #edGrid thead .beat-head { padding-inline: 8px 4px; }
-  .beat-head select { padding: 4px 22px 4px 8px; font-size: 0.85rem; font-stretch: 80%; background-position: right 7px center; background-size: 10px; }
-  .ed-play { flex-wrap: wrap; justify-content: space-between; padding: 10px 12px; gap: 8px; }
+  .ed-buttons { gap: 6px; }
+  .ed-buttons button { flex: 1 1 auto; padding: 8px 4px; font-size: 0.88rem; font-stretch: 88%; }
+  .ed-chords { flex-wrap: wrap; padding: 0 12px 8px; }
+  .ed-chords > b { display: none; }
+  #edChords { flex: 1 1 100%; }
+  .config .ed-chords select { flex: 1 1 0; max-width: none; }
+  #edGrid { --label: 6.3rem; min-width: calc(var(--label) + 12px + var(--beats) * var(--most) * 46px); }
+  .bar span { inset: 0 9px 0 3px; font-size: 0.9rem; font-stretch: 85%; }
+  .grip { width: min(22px, 40%); }
+  .grip::after { right: 3px; }
+  /* Solo la flecha: el nombre de la figura no cabe y se ve al abrir la lista. */
+  .config .beat-head select { width: 36px; padding: 0; color: transparent; background-position: center; }
+  .beat-head option { color: var(--ink); }
+  .key { padding: 0 6px 0 10px; font-size: 0.95rem; }
+  .key small { font-size: 0.78rem; white-space: normal; text-align: right; line-height: 1; }
+  .ed-play { justify-content: space-between; padding: 8px 12px; gap: 8px; }
   .ed-play #edPlay { flex: 1 1 100%; min-height: 50px; }
-  .ed-choice { gap: 0; }
+  .ed-choice, #edLength { gap: 0; margin: 0; }
   .ed-choice > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .ed-choice .segmented button { padding: 6px 10px; font-size: 0.95rem; }
-  #edHelp { padding: 0 12px; }
+  .ed-choice .segmented button { padding: 6px 5px; font-size: 0.82rem; font-stretch: 75%; }
+  #edAdd, #edHelp { padding-inline: 12px; }
+}
+/* Pantallas pequeñas: se desplaza el cuadro entero (la cabecera y «Escuchar» quedan fijas) y las
+   barras solo se desplazan a los lados. */
+@media (max-width: 600px), (max-height: 600px) {
+  dialog.editor[open] { grid-template-rows: repeat(3, max-content) minmax(max-content, 1fr) repeat(2, max-content); overflow-y: auto; }
+  .grid-wrap { overflow: auto hidden; }
+  .ed-play { position: sticky; bottom: 0; z-index: 5; }
+  dialog.editor .dialog-head { position: sticky; top: 0; z-index: 6; }
 }

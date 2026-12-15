@@ -243,16 +243,24 @@
         <button id="edNew" data-i18n="newPattern"></button>
         <button id="edDuplicate"></button>
         <button id="edDelete"></button>
+        <button id="edUndo" data-i18n="undo"></button>
       </div>
     </div>
+    <div class="ed-chords">
+      <b data-i18n="chordLabel"></b>
+      <div id="edChords" role="group"></div>
+      <select id="edRoot"></select>
+      <select id="edQuality"></select>
+    </div>
     <div class="grid-wrap">
-      <table id="edGrid"></table>
+      <div id="edGrid"></div>
       <p class="hint" id="edHelp" data-i18n="gridHelp"></p>
     </div>
+    <div id="edAdd"></div>
     <div class="ed-play">
       <button id="edPlay"></button>
-      <div class="ed-choice"><span data-i18n="listenWith"></span><div class="segmented" role="group" id="edChord"></div></div>
-      <div class="ed-choice" id="edLength"><span data-i18n="noteLength"></span>
+      <div class="ed-choice" id="edCells"><span data-i18n="cellsLabel"></span><div class="segmented" role="group"></div></div>
+      <div class="ed-choice" id="edLength"><span data-i18n="allNotes"></span>
         <div class="segmented" role="group">
           <button data-ed-legato="false" data-i18n="staccato"></button>
           <button data-ed-legato="true" data-i18n="legato"></button>

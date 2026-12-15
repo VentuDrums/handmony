@@ -61,6 +61,7 @@ export class AudioEngine {
     // Registros de lo que suena, para poder comprobarlo en los tests.
     this.log = []; // cambios de acorde y silencios
     this.noteLog = []; // notas de los patrones: { unit, step, notes, kind: 'note' | 'replace' | 'catchup' }
+    this.auditioned = null; // última nota suelta oída en el editor
     this.clickLog = []; // clicks: { unit, step, accent, countIn }
   }
 
@@ -168,8 +169,10 @@ export class AudioEngine {
   }
 
   // Escucha del editor de patrones: el acorde suena ya, sin cuenta previa ni espera al compás.
-  playNow(voicing, label) {
+  // Con fromStart, el compás empieza de nuevo en la siguiente unidad del reloj.
+  playNow(voicing, label, fromStart = false) {
     if (!this.ready) return;
+    if (fromStart) this.phase = this.lastScheduled + 1;
     this.pending = null;
     this.countInUntil = null;
     this.applyNow(voicing, label);
@@ -309,6 +312,15 @@ export class AudioEngine {
     voice.inst.triggerAttackRelease(this.toNotes(ev.notes), duration, time, ev.velocity);
     this.active.push({ what: ev.what, part, notes: ev.notes, start: time, end: time + duration, velocity: ev.velocity, unit, step });
     this.logNote({ unit, step, notes: ev.notes, kind, part, instrument: voice.playing });
+  }
+
+  // Editor: hace sonar una vez un evento (una nota, el acorde…) sin que cuente como parte del patrón.
+  audition(what, voicing) {
+    const voice = this.ready && this.voices[partOf(what)];
+    if (!voice) return;
+    const notes = notesForEvent(what, voicing);
+    voice.inst.triggerAttackRelease(this.toNotes(notes), 0.4, Tone.immediate(), 0.7);
+    this.auditioned = notes;
   }
 
   // Corta (en `time`) las notas del patrón que suenan o van a sonar (de una parte o de todas).

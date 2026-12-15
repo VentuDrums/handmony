@@ -89,6 +89,16 @@ export function noteName(pc, notation = 'latin', spelling = 'mixed') {
   return NOTE_NAMES[notation][spelling][mod12(pc)];
 }
 
+// Nombre de una nota según el grado que ocupa en un acorde: la 3ª de Do menor es Mi♭, no Re♯. Si haría
+// falta una alteración doble, el nombre corriente.
+export function degreeName(root, pc, degree, notation = 'latin', spelling = 'mixed') {
+  const naturals = SCALES.major.map((n) => noteName(n, notation));
+  const from = naturals.indexOf(noteName(root, notation, spelling).replace(/[♯♭]/, ''));
+  const to = (from + degree - 1) % 7;
+  const sign = { '-1': '♭', 0: '', 1: '♯' }[mod12(pc - SCALES.major[to] + 6) - 6];
+  return sign === undefined ? noteName(pc, notation, spelling) : naturals[to] + sign;
+}
+
 export function chordName(chord, notation = 'latin', spelling = 'mixed') {
   return noteName(chord.root, notation, spelling) + QUALITIES[chord.quality].suffix;
 }

@@ -1,11 +1,14 @@
 // Patrones propios (editor de patrones): rejilla editable → eventos del motor de sonido.
 //
-// Un patrón propio es { id, name, meter, legato, subdivisions, cells }:
+// Un patrón propio es { id, name, meter, legato, subdivisions, cells, lengths }:
 // - subdivisions: casillas de cada pulso (1, 2, 3, 4 o 6).
 // - cells: { fila: { unidad: 1 } } con las casillas encendidas. La unidad es la posición en el
 //   compás en doceavos de pulso (ver timing.js). Todas las notas suenan con la misma intensidad
 //   (el modo con intensidades se quitó a petición del usuario).
-// - legato: cada nota dura hasta la siguiente de su fila; si no, picado (media casilla).
+// - lengths: { fila: { unidad: duración } } en unidades. En una fila las notas no se pisan: cada una
+//   dura como mucho hasta la siguiente (la última puede llegar hasta la primera del compás siguiente).
+// - legato: solo para las notas sin duración guardada (patrones anteriores a las barras, o guardados
+//   por una versión anterior de la app): hasta la siguiente de su fila o, si no, picado (media casilla).
 import { PATTERNS, registerPatterns } from './patterns.js';
 import { METERS, PPQ, unitsPerQuarter } from './timing.js';
 
@@ -31,7 +34,7 @@ export const ROWS = [
   ...degreeRows('l', 'scaleLow'),
 ];
 const ROW_IDS = ROWS.map((r) => r.id);
-const rowEvent = (rowId) => (/^\d$/.test(rowId) ? Number(rowId) : rowId);
+export const rowEvent = (rowId) => (/^\d$/.test(rowId) ? Number(rowId) : rowId);
 
 // Subdivisión por defecto: la rejilla de los patrones de fábrica (semicorcheas o corcheas).
 export const defaultSubdivision = (meter) => METERS[meter].grid;
@@ -43,39 +46,116 @@ export function cellPositions(pattern) {
   return pattern.subdivisions.flatMap((sub, b) => Array.from({ length: sub }, (_, i) => b * beat + i * cellUnits(sub)));
 }
 
+// ---------- Notas ----------
+const starts = (p, row) => Object.keys(p.cells[row] ?? {}).map(Number).sort((a, b) => a - b);
+const cellAt = (p, unit) => cellUnits(p.subdivisions[Math.floor(unit / METERS[p.meter].beat)]);
+
+// Unidades desde una posición hasta la siguiente nota de la fila (dando la vuelta al compás).
+function gapAfter(p, row, unit) {
+  const { steps } = METERS[p.meter];
+  return Math.min(steps, ...starts(p, row).filter((u) => u !== unit).map((u) => (u - unit + steps) % steps));
+}
+
+export function lengthOf(p, row, unit) {
+  const gap = gapAfter(p, row, unit);
+  return Math.min(p.lengths?.[row]?.[unit] ?? (p.legato ? gap : cellAt(p, unit) / 2), gap);
+}
+
+// Comienzo de la nota que ocupa esa posición (o null).
+export function noteAt(p, row, unit) {
+  return starts(p, row).find((u) => u <= unit && unit < u + lengthOf(p, row, u)) ?? null;
+}
+
+// Pone una nota (por defecto, de una casilla). Si cae dentro de otra, la otra se acorta.
+export function addNote(p, row, unit, length = cellAt(p, unit)) {
+  fixLengths(p);
+  (p.cells[row] ??= {})[unit] = 1;
+  (p.lengths[row] ??= {})[unit] = length;
+  fixLengths(p);
+}
+
+export function removeNote(p, row, unit) {
+  fixLengths(p);
+  for (const map of [p.cells, p.lengths]) {
+    if (!map[row]) continue;
+    delete map[row][unit];
+    if (!Object.keys(map[row]).length) delete map[row];
+  }
+}
+
+export function removeRow(p, row) {
+  for (const unit of starts(p, row)) removeNote(p, row, unit);
+}
+
+// Lleva una nota a otra fila o posición con su duración, sin salirse del compás. Si allí ya empieza
+// otra nota, no hace nada (devuelve false).
+export function moveNote(p, from, to) {
+  if (p.cells[to.row]?.[to.unit] && (from.row !== to.row || from.unit !== to.unit)) return false;
+  const length = Math.min(lengthOf(p, from.row, from.unit), METERS[p.meter].steps - to.unit);
+  removeNote(p, from.row, from.unit);
+  addNote(p, to.row, to.unit, length);
+  return true;
+}
+
+// Todas las notas picadas (media casilla) o ligadas (hasta la siguiente de su fila).
+export function setAllLengths(p, legato) {
+  p.legato = legato;
+  p.lengths = {};
+  fixLengths(p);
+}
+
+// ¿Están todas picadas (false) o todas ligadas (true)? null si hay de todo o no hay notas.
+export function commonLength(p) {
+  const all = Object.keys(p.cells).flatMap((row) => starts(p, row).map((u) => [lengthOf(p, row, u), cellAt(p, u) / 2, gapAfter(p, row, u)]));
+  if (!all.length) return null;
+  if (all.every(([length, , gap]) => length === gap)) return true;
+  return all.every(([length, half]) => length === half) ? false : null;
+}
+
+// Deja escrita la duración de cada nota, sin pisar a la siguiente.
+function fixLengths(p) {
+  p.lengths = Object.fromEntries(Object.keys(p.cells).map((row) => [row,
+    Object.fromEntries(starts(p, row).map((u) => [u, lengthOf(p, row, u)]))]));
+  return p;
+}
+
 // Convierte un patrón propio en el formato del motor: { meter, name, custom, events }.
 export function compile(pattern) {
-  const { steps, beat } = METERS[pattern.meter];
   const ticksPerUnit = PPQ / unitsPerQuarter(pattern.meter);
   const events = {};
   for (const rowId of ROW_IDS) {
     const row = pattern.cells[rowId];
     if (!row) continue;
-    const on = Object.keys(row).map(Number).sort((a, b) => a - b);
-    on.forEach((unit, i) => {
-      const next = on[(i + 1) % on.length];
-      const gap = (next - unit + steps) % steps || steps;
-      const units = pattern.legato ? gap : cellUnits(pattern.subdivisions[Math.floor(unit / beat)]) / 2;
-      (events[unit] ??= []).push([rowEvent(rowId), `${Math.round(units * ticksPerUnit)}i`, VELOCITY]);
-    });
+    for (const unit of Object.keys(row).map(Number)) {
+      (events[unit] ??= []).push([rowEvent(rowId), `${Math.round(lengthOf(pattern, rowId, unit) * ticksPerUnit)}i`, VELOCITY]);
+    }
   }
   return { meter: pattern.meter, name: pattern.name, custom: true, events };
 }
 
 // Cambia la subdivisión de un pulso: cada nota del pulso pasa a la casilla más cercana de la nueva
-// subdivisión (si dos coinciden, quedan en una).
+// subdivisión (si dos coinciden, quedan en una). Las notas de hasta una casilla se ajustan a la nueva.
 export function setSubdivision(pattern, beatIndex, sub) {
   const { beat } = METERS[pattern.meter];
   const size = cellUnits(sub);
+  const before = cellUnits(pattern.subdivisions[beatIndex]);
   const start = beatIndex * beat;
-  for (const row of Object.values(pattern.cells)) {
-    for (const unit of Object.keys(row).map(Number)) {
-      if (unit < start || unit >= start + beat) continue;
+  fixLengths(pattern);
+  for (const [id, row] of Object.entries(pattern.cells)) {
+    const lengths = pattern.lengths[id];
+    const moved = Object.keys(row).map(Number).filter((u) => u >= start && u < start + beat).map((u) => [u, lengths[u]]);
+    for (const [unit] of moved) {
       delete row[unit];
-      row[Math.min(start + Math.round((unit - start) / size) * size, start + beat - size)] = 1;
+      delete lengths[unit];
+    }
+    for (const [unit, length] of moved) {
+      const to = Math.min(start + Math.round((unit - start) / size) * size, start + beat - size);
+      row[to] = 1;
+      lengths[to] = Math.max(lengths[to] ?? 0, length <= before ? (length / before) * size : length);
     }
   }
   pattern.subdivisions[beatIndex] = sub;
+  fixLengths(pattern);
 }
 
 // Fila del editor para un evento de un patrón de fábrica. Las notas del bajo pasan a los grados de la
@@ -89,23 +169,42 @@ function rowForEvent(what) {
   return what;
 }
 
-// Copia editable de un patrón (de fábrica o propio).
+// Duración de un evento del motor ('8n', '4n.' o '24i') en unidades.
+function durationUnits(duration, meter) {
+  const [, n, kind, dot] = /^(\d+)([in])(\.?)$/.exec(duration);
+  if (kind === 'i') return Number(n) / (PPQ / unitsPerQuarter(meter));
+  return (4 / Number(n)) * (dot ? 1.5 : 1) * unitsPerQuarter(meter);
+}
+
+// Casillas más grandes en las que caben todas las notas de un patrón de fábrica: corcheas si puede
+// ser y, si no, la rejilla en la que está escrito.
+function factorySubdivision(source, meter) {
+  const simple = METERS[meter].compound ? 3 : 2;
+  return Object.keys(source.events).every((u) => Number(u) % cellUnits(simple) === 0) ? simple : defaultSubdivision(meter);
+}
+
+// Copia editable de un patrón (de fábrica o propio), con las mismas duraciones.
 export function toEditable(id, name) {
   const source = PATTERNS[id];
   const meter = source.meter ?? '4/4';
   const cells = {};
+  const lengths = {};
   for (const [unit, events] of Object.entries(source.events)) {
-    for (const [what] of events) (cells[rowForEvent(what)] ??= {})[unit] = 1;
+    for (const [what, duration] of events) {
+      const row = rowForEvent(what);
+      (cells[row] ??= {})[unit] = 1;
+      (lengths[row] ??= {})[unit] = durationUnits(duration, meter);
+    }
   }
-  const subdivisions = Array.from({ length: METERS[meter].beats }, () => defaultSubdivision(meter));
+  const subdivisions = Array.from({ length: METERS[meter].beats }, () => factorySubdivision(source, meter));
   // Un patrón propio conserva su subdivisión.
   const own = source.custom ? source.subdivisions : null;
-  return { id: newId(), name, meter, legato: true, subdivisions: own ? [...own] : subdivisions, cells };
+  return fixLengths({ id: newId(), name, meter, legato: true, subdivisions: own ? [...own] : subdivisions, cells, lengths });
 }
 
 export function emptyPattern(meter, name) {
-  const subdivisions = Array.from({ length: METERS[meter].beats }, () => defaultSubdivision(meter));
-  return { id: newId(), name, meter, legato: false, subdivisions, cells: {} };
+  const subdivisions = Array.from({ length: METERS[meter].beats }, () => (METERS[meter].compound ? 3 : 2));
+  return { id: newId(), name, meter, legato: false, subdivisions, cells: {}, lengths: {} };
 }
 
 export function newId() {
@@ -143,22 +242,29 @@ export function sanitizePatterns(saved) {
       ? p.subdivisions[b] : defaultSubdivision(p.meter)));
     const valid = new Set(cellPositions({ meter: p.meter, subdivisions }));
     const cells = {};
+    const lengths = {};
     for (const rowId of ROW_IDS) {
       const row = p.cells?.[rowId];
       if (!row || typeof row !== 'object') continue;
       const clean = Object.fromEntries(Object.entries(row)
         .filter(([unit, level]) => valid.has(Number(unit)) && [1, 2, 3].includes(level))
         .map(([unit]) => [Number(unit), 1]));
-      if (Object.keys(clean).length) cells[rowId] = clean;
+      if (!Object.keys(clean).length) continue;
+      cells[rowId] = clean;
+      // Duraciones en medias unidades (la más corta es media casilla de un seisillo: 1).
+      lengths[rowId] = Object.fromEntries(Object.keys(clean)
+        .map((unit) => [unit, p.lengths?.[rowId]?.[unit]])
+        .filter(([, n]) => Number.isInteger(n * 2) && n >= 1 && n <= METERS[p.meter].steps));
     }
-    out.push({
+    out.push(fixLengths({
       id: p.id,
       name: String(p.name ?? '').slice(0, MAX_NAME).trim() || p.id,
       meter: p.meter,
       legato: p.legato === true,
       subdivisions,
       cells,
-    });
+      lengths,
+    }));
   }
   return out;
 }
