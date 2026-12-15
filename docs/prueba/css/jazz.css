@@ -1,0 +1,295 @@
+/* Handmony como funda de disco de jazz: foto a una tinta azul, manos en blanco y negro y letra enorme.
+   El amarillo es siempre lo que suena. Va después de app.css. */
+@font-face { font-family: 'Petaluma'; src: url('../fonts/Petaluma.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Archivo'; src: url('../fonts/archivo.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+/* Archivo no tiene ♭ ♮ ♯. */
+@font-face { font-family: 'Alteraciones'; src: url('../fonts/alteraciones.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+266D-266F; }
+
+:root {
+  --blue: #0b4bd6;
+  --ink: #0c0d10;
+  --yellow: #ffce1f;
+  --paper: #fff;
+  --paper-2: #e9edf6;
+  --graphite: #4d5466;
+  --rule: #b4bccd;
+
+  --bg: var(--paper);
+  --panel: var(--paper);
+  --panel-2: var(--paper);
+  --line: var(--rule);
+  --text: var(--ink);
+  --muted: var(--graphite);
+  --left: var(--blue);
+  --right: var(--ink);
+  --accent: var(--ink);
+  --radius: 4px;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html { color-scheme: light; background: var(--blue); }
+body { font-family: 'Archivo', 'Alteraciones', sans-serif; background: var(--blue); accent-color: var(--blue); caret-color: var(--blue); }
+::selection { background: var(--yellow); color: var(--ink); }
+* { scrollbar-color: var(--rule) transparent; }
+h1, h2 { font-weight: 800; letter-spacing: -0.02em; }
+button, select, #edName, .bpm-number input { border-color: var(--rule); border-radius: 4px; }
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+header button:focus-visible, .stage button:focus-visible { outline-color: var(--yellow); }
+button.primary { background: var(--yellow); border-color: var(--yellow); color: var(--ink); font-weight: 800; }
+button.primary:hover { background: #fff; border-color: #fff; }
+button.primary-soft { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.segmented { background: var(--paper-2); border-radius: 6px; }
+.segmented button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.hint { color: var(--graphite); }
+
+/* ---------- Manos dibujadas ---------- */
+.hand-icon { width: 2.5rem; height: 2.6rem; flex: none; display: block; }
+.hand-icon path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hand-icon .h-ink { stroke: currentColor; stroke-width: 11; }
+.hand-icon .h-paper { stroke: var(--hand-fill, #fff); stroke-width: 7; }
+.hand-icon .h-palm { stroke: currentColor; stroke-width: 4; fill: currentColor; }
+.hand-icon .h-fill { fill: var(--hand-fill, #fff); }
+.hand-icon .h-line { stroke: currentColor; stroke-width: 1.8; }
+
+/* ---------- La página ---------- */
+body { overflow: hidden; }
+header { position: fixed; inset: 0 0 auto; z-index: 4; height: 72px; padding: 0 12px 0 24px; border: 0; background: none; color: #fff; }
+h1 { font-size: 1.75rem; line-height: 1; font-weight: 900; font-stretch: 118%; letter-spacing: -0.03em; }
+.tabs { display: flex; gap: 2px; }
+.tabs button { position: relative; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: #fff; font-weight: 700; font-stretch: 90%; font-size: 1.1rem; }
+.tabs button::after {
+  content: ''; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 4px;
+  background: var(--yellow); transform: scaleX(0); transform-origin: left; transition: transform 0.22s var(--out);
+}
+.tabs button:hover::after { transform: scaleX(0.35); }
+.tabs button[aria-expanded='true']::after { transform: scaleX(1); }
+
+main {
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gap: 0; padding: 0; max-width: none; height: 100dvh;
+}
+body.margin-open main { grid-template-columns: minmax(0, 1fr) 464px; }
+.stage {
+  --band: clamp(150px, 23vh, 270px);
+  grid-area: auto; aspect-ratio: auto; align-self: stretch; height: 100%; border-radius: 0; background: var(--blue); color: #fff;
+}
+
+/* La foto, a una tinta: los claros quedan azules y los oscuros, negros. Las manos van encima, sin teñir. */
+.feed { position: absolute; inset: 0 0 var(--band); isolation: isolate; background: var(--blue); overflow: hidden; }
+#cam, #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cam { transform: scaleX(-1); filter: grayscale(1) contrast(1.35) brightness(1.15); mix-blend-mode: multiply; opacity: 0; }
+body.live #cam { opacity: 1; }
+#view { filter: grayscale(1) contrast(1.3) brightness(1.15); }
+body:not(.live) #view { visibility: hidden; }
+/* Con el margen abierto se ve la imagen entera, para que no se corten las manos. */
+body.margin-open .feed { top: 72px; }
+body.margin-open :is(#cam, #view) { object-fit: contain; }
+
+/* ---------- Etiquetas en los dedos ---------- */
+.tags { --fit: cover; --keep-right: 76px; --keep-top: 66px; --tag: clamp(1rem, 2.9vh, 2rem); position: absolute; inset: 0 0 var(--band); pointer-events: none; overflow: hidden; }
+body.margin-open .tags { --fit: contain; --keep-top: 0px; --tag: clamp(0.9rem, 2.1vh, 1.4rem); top: 72px; }
+.tags svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tags path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.tag {
+  position: absolute; left: 0; top: 0; display: grid; place-items: center; width: max-content; min-width: 2.5em; min-height: 2.5em; max-width: 9em; padding: 0.3em 0.55em;
+  border: 0.13em solid #fff; border-radius: 1.25em; background: var(--blue); color: #fff; text-align: center; overflow-wrap: anywhere;
+  font-size: var(--tag); font-weight: 800; font-stretch: 88%; line-height: 1; letter-spacing: -0.02em; will-change: transform;
+}
+.tag.active { font-size: calc(var(--tag) * 1.45); border-color: var(--yellow); border-radius: 1.4em; background: var(--yellow); color: var(--ink); z-index: 1; }
+
+/* ---------- El acorde y la música escrita ---------- */
+.notation { container-type: inline-size; position: absolute; inset: auto 0 0; padding: 0; pointer-events: none; background: linear-gradient(var(--ink), var(--ink)) bottom / 100% var(--band) no-repeat; }
+.notation > * { pointer-events: auto; }
+.chord {
+  position: static; padding: 0 24px; margin-bottom: clamp(14px, 3vh, 34px); background: none; display: flex; align-items: baseline; justify-content: center; gap: 0.07em;
+  /* --len: letras del acorde y su grado. Los nombres largos se encogen para caber. */
+  --fit-size: calc((100cqw - 48px) / (var(--len, 4) * 0.7 + 0.25)); 
+  font-size: min(clamp(6rem, 33vh, 30rem), var(--fit-size));
+}
+.notation > .chord { pointer-events: none; }
+#chordName { font-size: 1em; font-weight: 900; line-height: 0.74; letter-spacing: -0.06em; color: #fff; text-shadow: none; white-space: nowrap; }
+#chordDegree { min-height: 0; font-size: 0.3em; line-height: 0.74; font-weight: 900; letter-spacing: -0.03em; color: var(--yellow); }
+#chordDegree:empty { display: none; }
+body.margin-open .chord { font-size: min(27vh, var(--fit-size)); }
+body:not(.live) .chord { font-size: min(clamp(4rem, 15vh, 10rem), var(--fit-size)); }
+.chord.empty { visibility: hidden; }
+.chord.silent #chordName { font-size: 0.4em; letter-spacing: -0.04em; }
+.chord.pending #chordName { opacity: 0.6; }
+#chordName.writing { animation: write 0.2s var(--out); }
+@keyframes write { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% -10% -10% 0); } }
+
+#score { display: block; width: calc(100% - 88px); height: var(--band); overflow: hidden; }
+.staff { fill: none; stroke: #fff; stroke-width: 1.5; }
+.music text { font-family: 'Petaluma'; }
+text.music { font-family: 'Petaluma'; }
+.music { fill: #fff; }
+.written { cursor: pointer; outline: none; }
+.written .hit { fill: transparent; rx: 4px; }
+.written:hover .hit { fill: rgb(255 255 255 / 0.1); }
+.written:focus-visible .hit { stroke: var(--yellow); stroke-width: 3; }
+.written-name, .written-octave { font-weight: 800; letter-spacing: -0.03em; fill: #fff; }
+.written.current :is(.music, .written-name, .written-octave) { fill: var(--yellow); }
+.written.new :is(.music, .written-name) { animation: write 0.25s var(--out); }
+.quiet {
+  position: absolute; right: 0; bottom: 0; width: 88px; height: var(--band); border: 0; border-radius: 0; background: none;
+  color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px;
+}
+.quiet:hover { color: var(--yellow); }
+
+/* ---------- Sobre la imagen ---------- */
+/* Lo que hace cada mano lo dicen sus dedos: el rótulo solo sale cuando no se ve. */
+.seen { position: absolute; top: 80px; margin: 0; display: none; font-size: 1.2rem; font-weight: 700; font-stretch: 90%; }
+.seen .hand-icon { display: none; }
+body.live .seen[data-seen='none'] { display: block; }
+.seen.left { left: 24px; }
+.seen.right { right: 24px; }
+.seen::before { content: attr(data-hand) ': '; }
+
+.beats { top: 26px; gap: 12px; z-index: 5; }
+.beats span, .beats span:first-child { width: 18px; height: 18px; margin: 0; border: 3px solid #fff; background: transparent; }
+.beats span:first-child { width: 26px; height: 26px; margin-top: -4px; }
+.beats span.on, .beats.count-in span.on { border-color: var(--yellow); background: var(--yellow); }
+.count-in-number { inset: 0 0 var(--band); font-weight: 900; font-size: clamp(10rem, 60vh, 40rem); line-height: 0.74; color: var(--yellow); opacity: 1; z-index: 2; }
+
+/* Volumen: franjas amarillas que se llenan; crecen mientras el puño derecho las mueve. */
+.volume {
+  --bars: repeating-linear-gradient(to top, #000 0 10px, transparent 10px 16px);
+  top: calc((100% - var(--band)) / 2); bottom: auto; right: 24px; width: 44px; height: 192px; transform: translateY(-50%); transform-origin: right;
+  border-radius: 0; background: rgb(255 255 255 / 0.4); opacity: 1; -webkit-mask: var(--bars); mask: var(--bars); transition: width 0.2s var(--out);
+}
+body:not(.live) .volume { display: none; }
+.volume-fill { background: var(--yellow); }
+.volume.grabbing { width: 96px; outline: 0; }
+
+/* Chuleta que aparece sola. */
+.peek {
+  position: absolute; inset: auto 0 0; z-index: 3; height: var(--band); display: flex; align-items: center; justify-content: safe center; gap: 8px; overflow-x: auto;
+  padding: 0 16px; background: var(--ink); color: #fff; --hand-fill: var(--ink);
+}
+.peek div { display: grid; justify-items: center; align-content: start; gap: 2px; width: 92px; flex: none; font-size: 1rem; font-weight: 600; line-height: 1.15; text-align: center; }
+.peek b { color: #c3c8d4; font-weight: 500; }
+.peek .hand-icon { width: 3.4rem; height: 3.5rem; }
+
+.calib-banner { top: 84px; border-radius: 4px; background: var(--yellow); color: var(--ink); z-index: 2; }
+
+/* ---------- Portada ---------- */
+.cover {
+  position: absolute; inset: 72px 0 var(--band); z-index: 1; padding: 0 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+}
+.cover > p { margin: 0; max-width: 54ch; text-wrap: balance; }
+.cover #startBtn { font-size: 1.6rem; min-height: 64px; padding: 12px 48px; margin: 14px 0 8px; }
+.cover-hands { display: flex; gap: clamp(40px, 11vw, 220px); }
+.cover-hands p { margin: 0; display: grid; justify-items: center; align-content: start; gap: 12px; font-size: clamp(1.1rem, 2vw, 1.8rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.cover-hand { position: relative; display: block; color: var(--ink); margin-top: 1.6em; }
+.cover-hand .hand-icon { width: auto; height: clamp(130px, 27vh, 300px); }
+.cover-hand .h-ink { stroke-width: 9.4; }
+.cover-hand .h-paper { stroke-width: 7.6; }
+.cover-hand .h-palm { stroke-width: 1.8; }
+.cover-hand .h-line { stroke-width: 1.2; }
+.cover-hand .tag { --tag: clamp(0.72rem, min(2.1vh, 3vw), 1.5rem); transform: translate(-50%, -50%); }
+/* Con música escrita y sin cámara, el acorde comparte sitio con la portada. */
+body:not(.live):not(.calibrating) .stage:has(.chord:not(.empty)) .cover { bottom: calc(var(--band) + clamp(4rem, 15vh, 10rem) * 0.74 + 6vh); }
+body:not(.live):not(.calibrating) .stage:has(.chord:not(.empty)) .cover > p:not(#status) { display: none; }
+
+/* ---------- Margen ---------- */
+aside { display: none; }
+body.margin-open aside { display: block; grid-area: auto; overflow-y: auto; background: var(--paper); color: var(--ink); margin-top: 72px; padding: 20px; }
+#tab-gestures:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+#tab-gestures .hint { grid-column: 1 / -1; margin: 4px 0 0; font-size: 0.95rem; }
+aside h2 { font-size: 1.5rem; line-height: 1.15; margin: 22px 0 8px; }
+aside .tab-page > h2:first-child, aside section > h2:first-child { margin-top: 0; }
+.legend { display: flex; flex-direction: column; min-width: 0; }
+.legend h2 { margin-bottom: 4px; }
+.legend h2 { color: var(--ink); }
+.legend .segmented { align-self: start; margin-bottom: 4px; }
+.legend .segmented button { padding: 6px 10px; min-height: 40px; }
+.legend ul, #rightLegend { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+#legend button, #rightLegend button {
+  display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); grid-template-rows: auto auto; gap: 0 8px; align-content: center;
+  width: 100%; min-height: 54px; padding: 3px 8px 3px 4px; border: 0; background: none; text-align: left;
+}
+.legend .hand-icon { grid-row: 1 / 3; align-self: center; }
+#legend .what { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; white-space: normal; }
+#legend .what b { font-weight: 600; color: var(--graphite); font-size: 0.8em; display: inline-block; margin-left: 2px; }
+#rightLegend .what { font-size: 1rem; font-weight: 600; line-height: 1.15; }
+#legend .label, #rightLegend .label { display: block; font-size: 0.875rem; color: var(--graphite); line-height: 1.2; }
+#legend button:hover:not(:disabled, [aria-pressed='true']), #rightLegend button:hover:not([aria-pressed='true']) { background: var(--paper-2); }
+#legend button[aria-pressed='true'] { background: var(--yellow); }
+#rightLegend button[aria-pressed='true'] { background: var(--yellow); }
+#legend button[aria-pressed='true'] :is(.label, b), #rightLegend button[aria-pressed='true'] .label { color: var(--ink); }
+
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.picks button { min-height: 52px; padding: 8px 12px; text-align: left; background: none; border: 0; font-size: 1.1rem; }
+.picks button:hover { background: var(--paper-2); }
+.picks button[aria-pressed='true'] { background: var(--yellow); font-weight: 700; }
+.picks.meters { grid-template-columns: repeat(4, 1fr); }
+.picks.meters button { text-align: center; font-size: 1.4rem; font-weight: 700; }
+#soundPanel .hint { margin-top: 20px; }
+.tempo { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; text-align: center; }
+.tempo button { min-height: 64px; font-size: 1.8rem; }
+#bpmNow { font-size: 4.5rem; font-weight: 900; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+#quickTap { width: 100%; min-height: 64px; margin-top: 10px; font-size: 1.15rem; font-weight: 600; background: var(--paper); }
+#quickTap:active { background: var(--ink); color: var(--paper); }
+#metronomeBtn { min-height: 52px; width: 100%; }
+#metronomeBtn[aria-pressed='true'] { background: var(--yellow); color: var(--ink); border-color: var(--yellow); font-weight: 700; }
+body.calibrating .tabs, body.calibrating .notation, body.calibrating .volume, body.calibrating .tags { display: none; }
+#calibList li { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; grid-template-columns: 2.6rem minmax(0, 1fr) auto; }
+#calibList .result.good { color: #1c6b3a; }
+#calibList .result.bad { color: #b3261e; }
+
+/* ---------- Configuración y editor: por ahora, solo los colores nuevos ---------- */
+dialog::backdrop { background: rgb(12 13 16 / 0.6); }
+dialog h2 { font-size: 1.9rem; }
+dialog h3 { color: var(--blue); font-size: 1.1rem; }
+dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radius: 0; }
+#customList li { grid-template-columns: 2.6rem minmax(0, 1fr) auto auto 4.5rem; }
+#rightMapList li { grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 1.3fr); }
+#edGrid tbody tr[class*='group-'] th { color: var(--ink); }
+#edGrid tr.group-title th { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.beat-head .beat-number { font-size: 1.4rem; }
+
+/* ---------- Vertical y móvil: la página y, debajo, el margen ---------- */
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  header { position: absolute; padding: 0 6px 0 16px; }
+  .tabs button { padding: 8px 9px; font-size: 1rem; }
+  .tabs button::after { left: 9px; right: 9px; }
+  main, body.margin-open main { display: block; height: auto; }
+  .stage { --band: 150px; height: auto; min-height: 100dvh; padding-top: 72px; overflow: visible; background: linear-gradient(var(--blue) 50%, var(--ink) 50%); display: flex; flex-direction: column; }
+  body.margin-open .stage { min-height: 0; }
+  .feed, body.margin-open .feed { position: relative; inset: auto; width: 100%; aspect-ratio: 4 / 3; }
+  .tags, body.margin-open .tags { --fit: cover; --keep-right: 42px; --keep-top: 0px; --tag: clamp(0.8rem, 2.5vw, 1.4rem); inset: 72px 0 auto; aspect-ratio: 4 / 3; }
+  body.margin-open :is(#cam, #view) { object-fit: cover; }
+  body:not(.live) .feed { display: none; }
+  .cover { position: static; padding: 8px 16px 24px; background: var(--blue); flex: 1 0 auto; }
+  .notation { position: relative; flex: none; background-color: var(--blue); padding-top: 22px; }
+  .chord, body.margin-open .chord, body:not(.live) .chord { padding: 0 12px; --fit-size: calc((100cqw - 24px) / (var(--len, 4) * 0.7 + 0.25)); font-size: min(36vw, 18rem, var(--fit-size)); margin-bottom: 22px; }
+  .quiet { width: 64px; padding: 0; }
+  #score { width: calc(100% - 64px); }
+  .volume { top: calc(72px + 37.5vw); right: 12px; width: 24px; height: 96px; }
+  .volume.grabbing { width: 48px; }
+  .seen { font-size: 1rem; }
+  .seen.left { left: 16px; }
+  .seen.right { right: 16px; }
+  .count-in-number { inset: 72px 0 auto; height: 75vw; font-size: 60vw; }
+  body.margin-open aside { margin-top: 0; padding: 24px 16px 28px; overflow: visible; }
+}
+@media (max-width: 480px) {
+  header { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; height: 100px; padding: 0 12px; }
+  h1 { padding-top: 8px; }
+  .tabs { justify-content: space-between; margin: 0 -8px; }
+  .tabs button { padding: 8px; }
+  .tabs button::after { left: 8px; right: 8px; }
+  .stage { padding-top: 100px; }
+  .tags, body.margin-open .tags { top: 100px; }
+  .volume { top: calc(100px + 37.5vw); }
+  .count-in-number { top: 100px; }
+  .beats { top: 16px; left: auto; right: 12px; transform: none; }
+  .seen { top: 106px; }
+  .cover-hands { gap: 24px; }
+  .cover-hand .hand-icon { height: 120px; }
+  #customList li { grid-template-columns: 2.6rem minmax(0, 0.8fr) minmax(0, 1.2fr) 4rem; }
+  #rightMapList li { grid-template-columns: 2.6rem minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
