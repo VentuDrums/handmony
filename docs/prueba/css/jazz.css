@@ -76,13 +76,21 @@ body.margin-open main { grid-template-columns: minmax(0, 1fr) 464px; }
 
 /* La foto, a una tinta: los claros quedan azules y los oscuros, negros. Las manos van encima, sin teñir. */
 .feed { position: absolute; inset: 0 0 var(--band); isolation: isolate; background: var(--blue); overflow: hidden; }
-#photo, #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#photo, #view, #bones { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #photo { filter: grayscale(1) contrast(1.35) brightness(1.15); mix-blend-mode: multiply; }
 #view { filter: grayscale(1) contrast(1.3) brightness(1.15); }
-body:not(.live) :is(#photo, #view) { visibility: hidden; }
+body:not(.live) :is(#photo, #view, #bones) { visibility: hidden; }
+/* Lo que se elige en la pestaña «Vista». */
+[data-hand-style='skeleton'] #view, [data-hand-style='cutout'] #bones, [data-backdrop='none'] #photo { display: none; }
+/* En negro no hay tinta que teñir: queda una foto en blanco y negro, oscurecida. */
+[data-ink='black'] #photo { mix-blend-mode: normal; filter: grayscale(1) contrast(1.2) brightness(0.45); }
+[data-backdrop='color'] #photo { mix-blend-mode: normal; filter: none; }
+/* Con la cámara en color, una sombra arriba y abajo para que se lean el menú y el acorde. */
+#view, #bones { z-index: 1; }
+[data-backdrop='color'] .feed::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(12 13 16 / 0.6), transparent 24%, transparent 45%, rgb(12 13 16 / 0.65)); }
 /* Con el margen abierto se ve la imagen entera, para que no se corten las manos. */
 body.margin-open .feed { top: 72px; }
-body.margin-open :is(#photo, #view) { object-fit: contain; }
+body.margin-open :is(#photo, #view, #bones) { object-fit: contain; }
 
 /* ---------- Etiquetas en los dedos ---------- */
 .tags { --fit: cover; --keep-right: 76px; --keep-top: 66px; --tag: clamp(1rem, 2.9vh, 2rem); position: absolute; inset: 0 0 var(--band); pointer-events: none; overflow: hidden; }
@@ -225,6 +233,24 @@ aside .tab-page > h2:first-child, aside section > h2:first-child { margin-top: 0
 .picks.meters { grid-template-columns: repeat(4, 1fr); }
 .picks.meters button { text-align: center; font-size: 1.4rem; font-weight: 700; }
 #soundPanel .hint { margin-top: 20px; }
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.looks.inks { grid-template-columns: repeat(5, 1fr); }
+.looks button { display: grid; gap: 8px; align-content: start; justify-items: center; padding: 6px 4px 10px; border: 0; background: none; font-size: 1rem; font-weight: 600; line-height: 1.15; }
+.looks button:hover { background: var(--paper-2); }
+.looks button[aria-pressed='true'] { background: var(--yellow); font-weight: 700; }
+.swatch { position: relative; display: grid; place-items: center; width: 100%; height: 84px; background: var(--blue); color: var(--ink); overflow: hidden; }
+.inks .swatch { height: 56px; }
+.swatch > * { grid-area: 1 / 1; width: auto; height: 68px; }
+.hand-bones path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linejoin: round; }
+.hand-bones circle { fill: #fff; }
+.hands-both .hand-bones path { stroke: var(--ink); }
+.hands-both .hand-bones circle { fill: var(--ink); }
+/* Una persona frente a la cámara, en miniatura. */
+.backdrop-tint::before, .backdrop-color::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, var(--skin) 0 17px, transparent 18px), radial-gradient(ellipse 46px 40px at 50% 108%, var(--shirt) 0 99%, transparent 100%), var(--wall); }
+.backdrop-tint { --skin: rgb(0 0 0 / 0.35); --shirt: rgb(0 0 0 / 0.8); --wall: transparent; }
+[data-ink='black'] .backdrop-tint { --skin: #a3a6ad; --shirt: #24262c; --wall: #5d616b; }
+.backdrop-color { --skin: #d59a74; --shirt: #36594a; --wall: #cdbfa8; }
+#tab-view .hint { margin-top: 20px; }
 .tempo { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; text-align: center; }
 .tempo button { min-height: 64px; font-size: 1.8rem; }
 #bpmNow { font-size: 4.5rem; font-weight: 900; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -265,7 +291,7 @@ dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radiu
   body.margin-open .stage { min-height: 0; }
   .feed, body.margin-open .feed { position: relative; inset: auto; width: 100%; aspect-ratio: 4 / 3; }
   .tags, body.margin-open .tags { --fit: cover; --keep-right: 42px; --keep-top: 0px; --tag: clamp(0.8rem, 2.5vw, 1.4rem); inset: 72px 0 auto; aspect-ratio: 4 / 3; }
-  body.margin-open :is(#photo, #view) { object-fit: cover; }
+  body.margin-open :is(#photo, #view, #bones) { object-fit: cover; }
   body:not(.live) .feed { display: none; }
   .cover { position: static; padding: 8px 16px 24px; background: var(--blue); flex: 1 0 auto; }
   .notation { position: relative; flex: none; background-color: var(--blue); padding-top: 22px; }
@@ -283,9 +309,9 @@ dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radiu
 @media (max-width: 480px) {
   header { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; height: 100px; padding: 0 12px; }
   h1 { padding-top: 8px; }
-  .tabs { justify-content: space-between; margin: 0 -8px; }
-  .tabs button { padding: 8px; }
-  .tabs button::after { left: 8px; right: 8px; }
+  .tabs { justify-content: space-between; margin: 0 -6px; gap: 0; }
+  .tabs button { padding: 8px 6px; font-size: clamp(0.85rem, 4.1vw, 1rem); font-stretch: 82%; }
+  .tabs button::after { left: 6px; right: 6px; }
   .stage { padding-top: 100px; }
   .tags, body.margin-open .tags { top: 100px; }
   .volume { top: calc(100px + 37.5vw); }
@@ -293,6 +319,8 @@ dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radiu
   .beats { top: 16px; left: auto; right: 12px; transform: none; }
   .seen { top: 106px; }
   .cover-hands { gap: 24px; }
+  .legend .segmented { max-width: 100%; }
+  .legend .segmented button { flex: 1 1 auto; padding: 6px; font-size: min(1rem, 4.4vw); }
   .cover-hand .hand-icon { height: 120px; }
   #customList li { grid-template-columns: 2.6rem minmax(0, 0.8fr) minmax(0, 1.2fr) 4rem; }
   #rightMapList li { grid-template-columns: 2.6rem minmax(0, 1fr); }

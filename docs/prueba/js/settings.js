@@ -63,7 +63,16 @@ export const DEFAULTS = Object.freeze({
   click: true,
   metronomeVolume: 0.6,
   countIn: false,
+
+  backdrop: 'tint',
+  handStyle: 'cutout',
+  ink: 'blue',
 });
+
+// Vista de la cámara. El amarillo no es un color del fondo: está reservado para lo que suena.
+export const BACKDROPS = ['tint', 'color', 'none'];
+export const HAND_STYLES = ['cutout', 'skeleton', 'both'];
+export const INKS = { blue: '#0b4bd6', red: '#c21f2b', green: '#0a6a48', violet: '#5b2bc0', black: '#0c0d10' };
 
 export const CHANGE_MODES = ['instant', 'beat', 'bar'];
 
@@ -124,6 +133,9 @@ export function sanitize(saved) {
     click: pick(s.click, isBool, DEFAULTS.click),
     metronomeVolume: pick(s.metronomeVolume, isUnit, DEFAULTS.metronomeVolume),
     countIn: pick(s.countIn, isBool, DEFAULTS.countIn),
+    backdrop: pick(s.backdrop, (v) => BACKDROPS.includes(v), DEFAULTS.backdrop),
+    handStyle: pick(s.handStyle, (v) => HAND_STYLES.includes(v), DEFAULTS.handStyle),
+    ink: pick(s.ink, (v) => Object.hasOwn(INKS, v), DEFAULTS.ink),
   };
 }
 

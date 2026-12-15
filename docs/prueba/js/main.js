@@ -18,6 +18,7 @@ import { initPatternEditor } from './ui/pattern-editor.js';
 import { Trail } from './music/trail.js';
 import { Score } from './ui/score.js';
 import { closeOnOutsideTap, closeMarginOnOutsideTap } from './ui/dismiss.js';
+import { initViewPanel } from './ui/view-panel.js';
 import { initMargin } from './ui/margin.js';
 import { FingerTags, separate } from './ui/finger-tags.js';
 import { handIcon, tipOf } from './ui/hand-icons.js';
@@ -207,7 +208,8 @@ function onFrame(hands) {
   renderPeek(now);
   updateFader(hands.right);
   calibration.onFrame(hands, now);
-  drawStage({ photo: $('#photo'), view: $('#view') }, tracker.frame, hands);
+  const lit = Object.fromEntries(['left', 'right'].map((side) => [side, seen[side] && seen[side] === soundingGesture(side) ? fingersUp[side] : []]));
+  drawStage({ photo: $('#photo'), view: $('#view'), bones: $('#bones') }, tracker.frame, hands, settings, lit);
   for (const side of ['left', 'right']) tags.update(side, hands[side], fingersUp[side], soundingGesture(side), tracker.frame);
 }
 
@@ -462,6 +464,7 @@ const score = new Score($('#score'), {
 });
 const tags = new FingerTags($('#tags'), { label: tagLabel });
 const margin = initMargin({ settings, onChange: onSettingsChange });
+initViewPanel({ settings, onChange: () => saveSettings(settings) });
 document.querySelectorAll('dialog').forEach(closeOnOutsideTap);
 closeMarginOnOutsideTap(margin, [$('.stage'), $('header')]);
 $('#clearTrail').addEventListener('click', () => {

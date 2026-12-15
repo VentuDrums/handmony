@@ -14,6 +14,15 @@ export const tipOf = (finger, side) => {
   return { left: ((side === 'left' ? 64 - x : x) / 64) * 100, top: (y / 66) * 100 };
 };
 
+// La mano abierta como esqueleto: huesos y articulaciones.
+export function handBones() {
+  const wrist = [33, 59];
+  const fingers = [[[22, 48], THUMB.out[1], THUMB.out[2]], ...Object.values(EXTENDED).map(([x1, y1, x2, y2]) => [[x1, y1 + 3], [(x1 + x2) / 2, (y1 + y2) / 2], [x2, y2]])];
+  const line = (pts) => `M${pts.map((p) => p.join(' ')).join('L')}`;
+  return `<svg class="hand-bones" viewBox="0 0 64 66" aria-hidden="true"><path d="${fingers.map((f) => line([wrist, ...f])).join('')}${line(fingers.slice(1).map((f) => f[0]))}"/>
+    ${[wrist, ...fingers.flat()].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('')}</svg>`;
+}
+
 const SHAPES = {
   fist: [], one: ['index'], two: ['index', 'middle'], three: ['index', 'middle', 'ring'],
   four: ['index', 'middle', 'ring', 'pinky'], five: ['thumb', 'index', 'middle', 'ring', 'pinky'],

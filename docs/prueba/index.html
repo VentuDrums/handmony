@@ -19,6 +19,7 @@
       <button data-tab="gestures" aria-expanded="true" aria-controls="tab-gestures" data-i18n="tabGestures"></button>
       <button data-tab="sound" aria-expanded="false" aria-controls="tab-sound" data-i18n="soundSection"></button>
       <button data-tab="time" aria-expanded="false" aria-controls="tab-time" data-i18n="tabTime"></button>
+      <button data-tab="view" aria-expanded="false" aria-controls="tab-view" data-i18n="tabView"></button>
       <button id="settingsBtn" aria-haspopup="dialog" data-i18n="settings"></button>
     </nav>
   </header>
@@ -29,6 +30,7 @@
         <video id="cam" playsinline muted></video>
         <canvas id="photo" width="1280" height="720"></canvas>
         <canvas id="view" width="1280" height="720"></canvas>
+        <canvas id="bones" width="1280" height="720"></canvas>
       </div>
 
       <div class="tags" id="tags" aria-hidden="true"></div>
@@ -104,6 +106,16 @@
         <h2 data-i18n="metronome"></h2>
         <button id="metronomeBtn" aria-pressed="false"></button>
         <p class="hint" id="quickTimeHelp"></p>
+      </div>
+
+      <div class="tab-page" id="tab-view" hidden>
+        <h2 data-i18n="viewBackdrop"></h2>
+        <div class="looks" role="group" data-i18n-title="viewBackdrop" data-view-list="backdrop"></div>
+        <h2 data-i18n="viewHands"></h2>
+        <div class="looks" role="group" data-i18n-title="viewHands" data-view-list="handStyle"></div>
+        <h2 data-i18n="viewInk"></h2>
+        <div class="looks inks" role="group" data-i18n-title="viewInk" data-view-list="ink"></div>
+        <p class="hint" data-i18n="viewHint"></p>
       </div>
 
       <section class="calib" id="calibPanel" hidden>
