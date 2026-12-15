@@ -78,19 +78,13 @@ function syncEngine() {
   engine.setSounds({ sound: settings.sound, bassSound: settings.bassSound, bassVolume: settings.bassVolume });
 }
 
-// Instrumentos: selectores de la configuración y listas del margen. Los de muestras grabadas que
-// aún no han cargado lo indican.
+// Instrumentos: listas de la pestaña Sonido. Los de muestras grabadas que aún no han cargado lo indican.
 function renderSounds() {
   const catalogs = { chord: [SOUNDS, settings.sound], bass: [BASS_SOUNDS, settings.bassSound] };
   const label = (id) => {
     const name = t(`sound_${id}`);
     return engine.ready && !engine.isLoaded(id) ? t('loadingSound', { name }) : name;
   };
-  document.querySelectorAll('[data-sound-select]').forEach((select) => {
-    const [catalog, selected] = catalogs[select.dataset.soundSelect];
-    select.innerHTML = Object.keys(catalog)
-      .map((id) => `<option value="${id}"${id === selected ? ' selected' : ''}>${label(id)}</option>`).join('');
-  });
   document.querySelectorAll('[data-sound-list]').forEach((list) => {
     const [catalog, selected] = catalogs[list.dataset.soundList];
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.sound : null;
@@ -514,13 +508,6 @@ $('#metronomeBtn').addEventListener('click', async () => {
 });
 engine.onBeat = renderBeat;
 engine.onLoadingChange = renderSounds;
-document.addEventListener('change', async (e) => {
-  const part = e.target.dataset?.soundSelect;
-  if (!part) return;
-  settings[part === 'chord' ? 'sound' : 'bassSound'] = e.target.value;
-  await engine.start();
-  onSettingsChange();
-});
 document.querySelectorAll('[data-sound-list]').forEach((list) => list.addEventListener('click', async (e) => {
   const id = e.target.closest('[data-sound]')?.dataset.sound;
   if (!id) return;

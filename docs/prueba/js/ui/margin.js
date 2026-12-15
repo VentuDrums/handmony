@@ -20,7 +20,7 @@ export function initMargin({ settings, onChange }) {
       }
     },
     render() {
-      $('#bpmNow').textContent = settings.bpm;
+      if (Number($('#bpmInput').value) !== settings.bpm) $('#bpmInput').value = settings.bpm;
       $('#quickMeters').innerHTML = Object.keys(METERS)
         .map((m) => `<button data-meter="${m}" aria-pressed="${m === settings.meter}">${m}</button>`).join('');
       $('#quickTimeHelp').textContent = t(settings.timeMode === 'free' ? 'quickFreeHelp' : 'quickMetronomeHelp');
@@ -52,10 +52,31 @@ export function initMargin({ settings, onChange }) {
   $('#bpmDown').addEventListener('click', () => setBpm(settings.bpm - 2));
   $('#bpmUp').addEventListener('click', () => setBpm(settings.bpm + 2));
 
+  Object.assign($('#bpmInput'), { min: BPM_RANGE[0], max: BPM_RANGE[1] });
+  // Mientras se escribe solo cuentan los números válidos (al escribir «1» camino de «120» no cambia nada).
+  $('#bpmInput').addEventListener('input', (e) => {
+    const n = Number(e.target.value);
+    if (Number.isInteger(n) && n >= BPM_RANGE[0] && n <= BPM_RANGE[1]) setBpm(n);
+  });
+  // Al terminar (Intro o salir del campo): se ajusta al rango, o vuelve al tempo actual si está vacío.
+  $('#bpmInput').addEventListener('change', (e) => {
+    setBpm(e.target.value === '' ? settings.bpm : Math.round(Number(e.target.value)));
+  });
+  $('#bpmInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+
   const taps = createTapTempo(BPM_RANGE);
+  let tapHint = null;
   const tap = (time) => {
+    const button = $('#quickTap');
     const bpm = taps.tap(time);
+    button.classList.remove('tapped');
+    void button.offsetWidth; // reinicia la animación del toque
+    button.classList.add('tapped');
+    button.textContent = bpm === null ? t('tapTempoMore') : `${bpm} ${t('bpmUnit')}`;
     if (bpm !== null) setBpm(bpm);
+    // Si se deja de tocar, el botón vuelve a su texto.
+    clearTimeout(tapHint);
+    tapHint = setTimeout(() => { button.textContent = t('tapTempo'); }, 2500);
   };
   // pointerdown: responde en cuanto se toca. El clic con detail 0 es el del teclado.
   $('#quickTap').addEventListener('pointerdown', (e) => { if (e.button <= 0) tap(e.timeStamp); });

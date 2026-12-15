@@ -9,6 +9,7 @@
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/jazz.css">
+  <link rel="stylesheet" href="css/config.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
   <script type="module" src="js/main.js"></script>
 </head>
@@ -89,6 +90,8 @@
           <div class="picks" role="group" data-sound-list="chord"></div>
           <h2 data-i18n="bassSound"></h2>
           <div class="picks" role="group" data-sound-list="bass"></div>
+          <label class="field"><span data-i18n="bassVolume"></span> <input type="range" id="bassVolumeRange" min="0" max="1" step="0.05"></label>
+          <p class="hint" data-i18n="soundHelp"></p>
           <p class="hint" id="soundInfo"></p>
         </section>
       </div>
@@ -97,10 +100,11 @@
         <h2 data-i18n="tempo"></h2>
         <div class="tempo">
           <button id="bpmDown" data-i18n-title="slower">−</button>
-          <output id="bpmNow"></output>
+          <input type="number" id="bpmInput" inputmode="numeric" data-i18n-title="tempo">
           <button id="bpmUp" data-i18n-title="faster">+</button>
         </div>
-        <button id="quickTap" data-i18n="tapTempo"></button>
+        <button id="quickTap" class="tap-tempo" data-i18n="tapTempo"></button>
+        <p class="hint" data-i18n="tapTempoHelp"></p>
         <h2 data-i18n="meter"></h2>
         <div class="picks meters" role="group" id="quickMeters"></div>
         <h2 data-i18n="metronome"></h2>
@@ -135,101 +139,94 @@
     </aside>
   </main>
 
-  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <dialog id="settingsDialog" class="config" aria-labelledby="settingsTitle">
     <form method="dialog" class="dialog-head">
       <h2 id="settingsTitle" data-i18n="settings"></h2>
       <button value="close" data-i18n="close"></button>
     </form>
-
-    <section class="panel">
-      <h3 data-i18n="leftHandSection"></h3>
-      <div class="segmented" role="group">
-        <button data-left-mode="scale" data-i18n="modeScale"></button>
-        <button data-left-mode="custom" data-i18n="modeCustom"></button>
-      </div>
-      <p class="hint" id="leftModeHelp"></p>
-      <div class="fields">
-        <label><span data-i18n="tonic"></span> <select id="tonicSelect"></select></label>
-        <label><span data-i18n="scale"></span> <select id="scaleSelect"></select></label>
+    <nav class="config-nav">
+      <button data-section="left"><span data-i18n="leftHand"></span><small id="sumLeft"></small></button>
+      <button data-section="right"><span data-i18n="rightHand"></span><small id="sumRight"></small></button>
+      <button data-section="time"><span data-i18n="configTime"></span><small id="sumTime"></small></button>
+      <button data-section="hands"><span data-i18n="configHands"></span><small id="sumHands"></small></button>
+    </nav>
+    <div class="config-body" id="configBody">
+      <section id="section-left">
+        <h3 data-i18n="configLeftTitle"></h3>
+        <div class="segmented" role="group">
+          <button data-left-mode="scale" data-i18n="modeScale"></button>
+          <button data-left-mode="custom" data-i18n="modeCustom"></button>
+        </div>
+        <p class="hint" id="leftModeHelp"></p>
+        <h4 data-i18n="tonic"></h4>
+        <div class="keyboard" id="tonicKeys" role="group"></div>
+        <h4 data-i18n="scale"></h4>
+        <div class="picks scales" id="scalePicks" role="group"></div>
         <label class="check"><input type="checkbox" id="seventhsCheck"> <span data-i18n="sevenths"></span></label>
-      </div>
-      <div id="customEditor" hidden>
-        <button id="fillFromScaleBtn" data-i18n="fillFromScale"></button>
-        <ul id="customList"></ul>
-      </div>
-    </section>
+        <div id="scaleResult">
+          <h4 data-i18n="scaleResult"></h4>
+          <ul class="chord-row" id="scaleChords"></ul>
+        </div>
+        <div id="customEditor" hidden>
+          <button id="fillFromScaleBtn" data-i18n="fillFromScale"></button>
+          <h4 data-i18n="customTitle"></h4>
+          <ul id="customList"></ul>
+        </div>
+      </section>
 
-    <section class="panel">
-      <h3 data-i18n="timeSection"></h3>
-      <div class="fields">
-        <label><span data-i18n="meter"></span> <select id="meterSelect"></select></label>
-        <label><span data-i18n="tempo"></span> <input type="range" id="bpmRange"></label>
-        <label class="bpm-number"><input type="number" id="bpmInput" inputmode="numeric" data-i18n-title="tempo"> <span data-i18n="bpmUnit"></span></label>
-        <button id="tapTempoBtn" class="tap-tempo" data-i18n="tapTempo"></button>
-      </div>
-      <p id="tapTempoHelp" class="hint" data-i18n="tapTempoHelp"></p>
-      <div class="segmented" role="group">
-        <button data-time-mode="free" data-i18n="freeMode"></button>
-        <button data-time-mode="metronome" data-i18n="metronomeMode"></button>
-      </div>
-      <p class="hint" id="timeModeHelp"></p>
-      <div id="metronomeOptions">
-      <p class="field-title" data-i18n="changeMode"></p>
-      <div class="segmented" role="group">
-        <button data-change-mode="instant" data-i18n="changeInstant"></button>
-        <button data-change-mode="beat" data-i18n="changeBeat"></button>
-        <button data-change-mode="bar" data-i18n="changeBar"></button>
-      </div>
-      <p class="hint" id="changeModeHelp"></p>
-      <div class="fields">
-        <label class="check"><input type="checkbox" id="clickCheck"> <span data-i18n="clickOn"></span></label>
-        <label><span data-i18n="metronomeVolume"></span> <input type="range" id="metronomeVolumeRange" min="0" max="1" step="0.05"></label>
-        <label class="check"><input type="checkbox" id="countInCheck"> <span data-i18n="countIn"></span></label>
-      </div>
-      </div>
-      <p class="field-title" data-i18n="onChange"></p>
-      <div class="segmented" role="group">
-        <button data-restart="false" data-i18n="keepTempo"></button>
-        <button data-restart="true" data-i18n="restartPattern"></button>
-      </div>
-    </section>
-
-    <section class="panel right">
-      <h3 data-i18n="rightHandSection"></h3>
-      <div class="segmented" role="group">
-        <button data-right-mode="inversion" data-i18n="modeInversion"></button>
-        <button data-right-mode="rhythm" data-i18n="modeRhythm"></button>
-      </div>
-      <p class="hint" id="rightModeHelp"></p>
-      <div class="fields">
-        <label><span data-i18n="currentInversion"></span> <select id="inversionSelect"></select></label>
-        <label><span data-i18n="currentPattern"></span> <select id="patternSelect"></select></label>
+      <section id="section-right" hidden>
+        <h3 data-i18n="configRightTitle"></h3>
+        <div class="segmented" role="group">
+          <button data-right-mode="inversion" data-i18n="modeInversion"></button>
+          <button data-right-mode="rhythm" data-i18n="modeRhythm"></button>
+        </div>
+        <p class="hint" id="rightModeHelp"></p>
+        <ul id="rightMapList"></ul>
+        <h4 data-i18n="fixedTitle"></h4>
+        <label class="field" id="fixedPattern"><span data-i18n="currentPattern"></span> <select id="patternSelect"></select></label>
+        <label class="field" id="fixedInversion"><span data-i18n="currentInversion"></span> <select id="inversionSelect"></select></label>
         <label class="check"><input type="checkbox" id="bassFollowsCheck"> <span data-i18n="bassFollows"></span></label>
-      </div>
-      <ul id="rightMapList"></ul>
-      <button id="openEditorBtn" class="primary-soft"><span data-i18n="patternEditor"></span></button>
-    </section>
+        <h4 data-i18n="ownPatterns"></h4>
+        <p class="hint" data-i18n="ownPatternsHelp"></p>
+        <button id="openEditorBtn" class="primary-soft" data-i18n="openEditor"></button>
+      </section>
 
-    <section class="panel">
-      <h3 data-i18n="soundSection"></h3>
-      <div class="fields">
-        <label><span data-i18n="chordSound"></span> <select id="soundSelect" data-sound-select="chord"></select></label>
-        <label><span data-i18n="bassSound"></span> <select id="bassSoundSelect" data-sound-select="bass"></select></label>
-        <label><span data-i18n="bassVolume"></span> <input type="range" id="bassVolumeRange" min="0" max="1" step="0.05"></label>
-      </div>
-      <p class="hint" data-i18n="soundHelp"></p>
-    </section>
+      <section id="section-time" hidden>
+        <h3 data-i18n="timeSection"></h3>
+        <h4 data-i18n="onChange"></h4>
+        <div class="segmented" role="group">
+          <button data-restart="false" data-i18n="keepTempo"></button>
+          <button data-restart="true" data-i18n="restartPattern"></button>
+        </div>
+        <h4 data-i18n="metronome"></h4>
+        <div class="segmented" role="group">
+          <button data-time-mode="free" data-i18n="freeMode"></button>
+          <button data-time-mode="metronome" data-i18n="metronomeMode"></button>
+        </div>
+        <p class="hint" id="timeModeHelp"></p>
+        <div id="metronomeOptions">
+          <h4 data-i18n="changeMode"></h4>
+          <div class="segmented" role="group">
+            <button data-change-mode="instant" data-i18n="changeInstant"></button>
+            <button data-change-mode="beat" data-i18n="changeBeat"></button>
+            <button data-change-mode="bar" data-i18n="changeBar"></button>
+          </div>
+          <p class="hint" id="changeModeHelp"></p>
+          <h4 data-i18n="clickTitle"></h4>
+          <label class="check"><input type="checkbox" id="clickCheck"> <span data-i18n="clickOn"></span></label>
+          <label class="check"><input type="checkbox" id="countInCheck"> <span data-i18n="countIn"></span></label>
+          <label class="field"><span data-i18n="metronomeVolume"></span> <input type="range" id="metronomeVolumeRange" min="0" max="1" step="0.05"></label>
+        </div>
+      </section>
 
-    <section class="panel">
-      <h3 data-i18n="handsSection"></h3>
-      <label class="check"><input type="checkbox" id="swapHandsCheck"> <span data-i18n="swapHands"></span></label>
-    </section>
-
-    <section class="panel">
-      <h3 data-i18n="calibrationSection"></h3>
-      <p class="hint" data-i18n="calibrationHelp"></p>
-      <button id="calibrateBtn" data-i18n="calibrate"></button>
-    </section>
+      <section id="section-hands" hidden>
+        <h3 data-i18n="configHandsTitle"></h3>
+        <label class="check"><input type="checkbox" id="swapHandsCheck"> <span data-i18n="swapHands"></span></label>
+        <h4 data-i18n="calibrationSection"></h4>
+        <p class="hint" data-i18n="calibrationHelp"></p>
+        <button id="calibrateBtn" class="primary-soft" data-i18n="calibrate"></button>
+      </section>
+    </div>
   </dialog>
   <dialog id="editorDialog" class="editor" aria-labelledby="editorTitle">
     <form method="dialog" class="dialog-head">

@@ -1,12 +1,10 @@
-// Panel de configuración (diálogo desplegable).
+// Configuración: un cuadro con cuatro apartados. El tempo, el compás y los sonidos están en sus pestañas.
 import { t } from '../i18n.js';
-import { SCALES, QUALITIES, NOTE_NAMES, INVERSIONS, chordName } from '../music/theory.js';
+import { SCALES, QUALITIES, NOTE_NAMES, INVERSIONS, chordName, noteName } from '../music/theory.js';
 import { patternsFor } from '../music/patterns.js';
 import { patternLabel } from '../music/custom-patterns.js';
-import { METERS } from '../music/timing.js';
-import { BPM_RANGE, currentPattern, currentPatMap } from '../settings.js';
-import { createTapTempo } from '../music/tap-tempo.js';
-import { customFromScale, spellingForChord } from '../music/left-hand.js';
+import { currentPattern, currentPatMap } from '../settings.js';
+import { chordForGesture, customFromScale, describe, spellingFor, spellingForChord } from '../music/left-hand.js';
 import { ASSIGNABLE } from '../hands/gestures.js';
 import { handIcon } from './hand-icons.js';
 
@@ -28,26 +26,70 @@ function pitchOptions(selected, notation) {
 export function initSettingsPanel({ settings, notation, onChange, onCalibrate }) {
   const dialog = $('#settingsDialog');
 
+  function openSection(name) {
+    document.querySelectorAll('[data-section]').forEach((b) => {
+      const on = b.dataset.section === name;
+      if (on) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+      $(`#section-${b.dataset.section}`).hidden = !on;
+    });
+    $('#configBody').scrollTop = 0;
+  }
+  $('.config-nav').addEventListener('click', (e) => {
+    const name = e.target.closest('[data-section]')?.dataset.section;
+    if (name) openSection(name);
+  });
+  openSection('left');
+
+  // Una octava de piano para elegir la tónica.
+  const BLACK_KEYS = { 1: 1, 3: 2, 6: 4, 8: 5, 10: 6 }; // tecla negra → blancas que tiene a la izquierda
+  function renderKeyboard() {
+    const { sharp, flat } = NOTE_NAMES[notation];
+    $('#tonicKeys').innerHTML = sharp.map((name, pc) => {
+      const at = BLACK_KEYS[pc];
+      return `<button data-tonic="${pc}" class="${at ? 'black' : 'white'}" aria-pressed="${pc === settings.tonic}"${at ? ` style="--at: ${at}"` : ''}>${
+        at ? `<span>${name}</span><span>${flat[pc]}</span>` : `<span>${name}</span>`}</button>`;
+    }).join('');
+  }
+
+  // Qué hay puesto en cada apartado, en el propio menú.
+  function renderSummary() {
+    $('#sumLeft').textContent = settings.leftMode === 'custom' ? t('sumCustom')
+      : `${noteName(settings.tonic, notation, spellingFor(settings))} ${t(`scale_${settings.scale}`).replace(/ \(.*/, '').toLowerCase()}`;
+    $('#sumRight').textContent = t(settings.rightMode === 'inversion' ? 'modeInversion' : 'modeRhythm');
+    $('#sumTime').textContent = t(settings.timeMode === 'free' ? 'freeMode' : 'metronomeMode');
+    $('#sumHands').textContent = t(settings.swapHands ? 'sumSwapped' : 'sumNormal');
+  }
+
   function render() {
     const custom = settings.leftMode === 'custom';
     document.querySelectorAll('[data-left-mode]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.leftMode === settings.leftMode);
     });
     $('#leftModeHelp').textContent = t(custom ? 'modeCustomHelp' : 'modeScaleHelp');
-    $('#tonicSelect').innerHTML = pitchOptions(settings.tonic, notation);
-    $('#scaleSelect').innerHTML = options(Object.keys(SCALES).map((id) => [id, t(`scale_${id}`)]), settings.scale);
+    renderSummary();
+    renderKeyboard();
+    $('#scalePicks').innerHTML = Object.keys(SCALES)
+      .map((id) => `<button data-scale="${id}" aria-pressed="${id === settings.scale}">${t(`scale_${id}`)}</button>`).join('');
+    $('#scaleResult').hidden = custom;
     $('#seventhsCheck').checked = settings.sevenths;
     $('#customEditor').hidden = !custom;
     $('#swapHandsCheck').checked = settings.swapHands;
     if (custom) renderCustom();
+    else renderScaleChords();
     renderTime();
     renderRight();
   }
 
+  function renderScaleChords() {
+    $('#scaleChords').innerHTML = ASSIGNABLE.map((g) => [g, chordForGesture(settings, g)]).filter(([, entry]) => entry)
+      .map(([g, entry]) => {
+        const d = describe(settings, entry, notation);
+        return `<li>${handIcon(g, 'left')}<b>${d.name}</b><small>${d.degree}</small></li>`;
+      }).join('');
+  }
+
   function renderTime() {
-    $('#meterSelect').innerHTML = options(Object.keys(METERS).map((m) => [m, m]), settings.meter);
-    Object.assign($('#bpmRange'), { min: BPM_RANGE[0], max: BPM_RANGE[1], step: 1, value: settings.bpm });
-    Object.assign($('#bpmInput'), { min: BPM_RANGE[0], max: BPM_RANGE[1], step: 1, value: settings.bpm });
     document.querySelectorAll('[data-change-mode]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.changeMode === settings.changeMode);
     });
@@ -79,9 +121,11 @@ export function initSettingsPanel({ settings, notation, onChange, onCalibrate })
     $('#rightModeHelp').textContent = t(inversion ? 'modeInversionHelp' : 'modeRhythmHelp');
     $('#inversionSelect').innerHTML = inversionOptions(settings.inversion);
     $('#patternSelect').innerHTML = patternOptions(currentPattern(settings));
+    $('#fixedPattern').hidden = !inversion;
+    $('#fixedInversion').hidden = inversion;
     $('#bassFollowsCheck').checked = settings.bassFollows;
     $('#rightMapList').innerHTML = ASSIGNABLE.map((g) => `<li>
-        <span class="emoji" aria-hidden="true">${handIcon(g, 'right')}</span>
+        ${handIcon(g, 'right')}
         <span class="label">${t(`gesture_${g}`)}</span>
         <select data-right-map="${g}" aria-label="${t('gestureAction', { gesture: t(`gesture_${g}`) })}">${
           inversion ? inversionOptions(settings.invMap[g]) : patternOptions(currentPatMap(settings)[g])}</select>
@@ -93,17 +137,22 @@ export function initSettingsPanel({ settings, notation, onChange, onCalibrate })
     $('#customList').innerHTML = ASSIGNABLE.map((g) => {
       const c = settings.custom[g];
       return `<li>
-        <span class="emoji" aria-hidden="true">${handIcon(g, 'left')}</span>
-        <span class="label">${t(`gesture_${g}`)}</span>
+        ${handIcon(g, 'left')}
+        <span class="what"><b class="name">${chordName(c, notation, spellingForChord(settings, c))}</b><span class="label">${t(`gesture_${g}`)}</span></span>
         <select data-root="${g}" aria-label="${t(`gesture_${g}`)}: ${t('chordRoot')}">${pitchOptions(c.root, notation)}</select>
         <select data-quality="${g}" aria-label="${t(`gesture_${g}`)}: ${t('chordQuality')}">${options(qualities, c.quality)}</select>
-        <span class="name">${chordName(c, notation, spellingForChord(settings, c))}</span>
       </li>`;
     }).join('');
   }
 
+  // Las teclas y las listas se vuelven a dibujar: el foco sigue donde estaba.
   const changed = () => {
+    const focused = Object.entries(document.activeElement?.dataset ?? {})[0];
     render();
+    if (focused) {
+      const attr = focused[0].replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      dialog.querySelector(`[data-${attr}="${focused[1]}"]`)?.focus();
+    }
     onChange();
   };
 
@@ -115,8 +164,18 @@ export function initSettingsPanel({ settings, notation, onChange, onCalibrate })
     settings.leftMode = b.dataset.leftMode;
     changed();
   }));
-  $('#tonicSelect').addEventListener('change', (e) => { settings.tonic = Number(e.target.value); changed(); });
-  $('#scaleSelect').addEventListener('change', (e) => { settings.scale = e.target.value; changed(); });
+  $('#tonicKeys').addEventListener('click', (e) => {
+    const tonic = e.target.closest('[data-tonic]')?.dataset.tonic;
+    if (tonic === undefined) return;
+    settings.tonic = Number(tonic);
+    changed();
+  });
+  $('#scalePicks').addEventListener('click', (e) => {
+    const scale = e.target.closest('[data-scale]')?.dataset.scale;
+    if (!scale) return;
+    settings.scale = scale;
+    changed();
+  });
   $('#seventhsCheck').addEventListener('change', (e) => { settings.sevenths = e.target.checked; changed(); });
   $('#swapHandsCheck').addEventListener('change', (e) => { settings.swapHands = e.target.checked; changed(); });
   $('#fillFromScaleBtn').addEventListener('click', () => {
@@ -135,7 +194,6 @@ export function initSettingsPanel({ settings, notation, onChange, onCalibrate })
   }));
   $('#inversionSelect').addEventListener('change', (e) => { settings.inversion = e.target.value; changed(); });
   $('#patternSelect').addEventListener('change', (e) => { settings.patternByMeter[settings.meter] = e.target.value; changed(); });
-  $('#meterSelect').addEventListener('change', (e) => { settings.meter = e.target.value; changed(); });
   document.querySelectorAll('[data-change-mode]').forEach((b) => b.addEventListener('click', () => {
     settings.changeMode = b.dataset.changeMode;
     changed();
@@ -152,51 +210,6 @@ export function initSettingsPanel({ settings, notation, onChange, onCalibrate })
   $('#metronomeVolumeRange').addEventListener('input', (e) => { settings.metronomeVolume = Number(e.target.value); onChange(); });
   $('#countInCheck').addEventListener('change', (e) => { settings.countIn = e.target.checked; changed(); });
   $('#bassFollowsCheck').addEventListener('change', (e) => { settings.bassFollows = e.target.checked; changed(); });
-  // Tempo: deslizador, número escrito con el teclado o marcado con toques. Los tres se mantienen
-  // iguales; no se redibuja el panel (se perdería el foco del campo mientras se escribe).
-  function setBpm(bpm, from) {
-    settings.bpm = bpm;
-    if (from !== 'range') $('#bpmRange').value = bpm;
-    if (from !== 'input') $('#bpmInput').value = bpm;
-    onChange();
-  }
-  const inRange = (n) => Number.isFinite(n) && n >= BPM_RANGE[0] && n <= BPM_RANGE[1];
-  $('#bpmRange').addEventListener('input', (e) => setBpm(Number(e.target.value), 'range'));
-  // Mientras se escribe solo cuentan los números válidos (al escribir «1» camino de «120» no cambia nada).
-  $('#bpmInput').addEventListener('input', (e) => {
-    const n = Number(e.target.value);
-    if (e.target.value !== '' && Number.isInteger(n) && inRange(n)) setBpm(n, 'input');
-  });
-  // Al terminar (Intro o salir del campo): se ajusta al rango, o vuelve al tempo actual si está vacío.
-  $('#bpmInput').addEventListener('change', (e) => {
-    const n = Math.round(Number(e.target.value));
-    const bpm = e.target.value === '' || !Number.isFinite(n) ? settings.bpm : Math.min(BPM_RANGE[1], Math.max(BPM_RANGE[0], n));
-    setBpm(bpm);
-  });
-  $('#bpmInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
-
-  const tapTempo = createTapTempo(BPM_RANGE);
-  const tapBtn = $('#tapTempoBtn');
-  let tapHint = null;
-  function tap(time) {
-    const bpm = tapTempo.tap(time);
-    tapBtn.classList.remove('tapped');
-    void tapBtn.offsetWidth; // reinicia la animación del toque
-    tapBtn.classList.add('tapped');
-    tapBtn.textContent = bpm === null ? t('tapTempoMore') : `${bpm} ${t('bpmUnit')}`;
-    if (bpm !== null) setBpm(bpm);
-    // Si se deja de tocar, el botón vuelve a su texto.
-    clearTimeout(tapHint);
-    tapHint = setTimeout(() => { tapBtn.textContent = t('tapTempo'); }, 2500);
-  }
-  // pointerdown en vez de click: responde en cuanto se toca, sin el retraso del clic.
-  tapBtn.addEventListener('pointerdown', (e) => {
-    if (e.button > 0) return;
-    e.preventDefault();
-    tap(e.timeStamp);
-  });
-  tapBtn.addEventListener('click', (e) => { if (e.detail === 0) tap(e.timeStamp); }); // teclado
-  dialog.addEventListener('close', () => tapTempo.reset());
   $('#rightMapList').addEventListener('change', (e) => {
     const g = e.target.dataset.rightMap;
     if (!g) return;

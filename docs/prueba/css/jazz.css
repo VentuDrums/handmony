@@ -253,7 +253,8 @@ aside .tab-page > h2:first-child, aside section > h2:first-child { margin-top: 0
 #tab-view .hint { margin-top: 20px; }
 .tempo { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; text-align: center; }
 .tempo button { min-height: 64px; font-size: 1.8rem; }
-#bpmNow { font-size: 4.5rem; font-weight: 900; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+#bpmInput::-webkit-inner-spin-button, #bpmInput::-webkit-outer-spin-button { -webkit-appearance: none; }
+#bpmInput { width: 100%; padding: 0 0 6px; border: 0; border-bottom: 2px solid var(--rule); background: none; color: var(--ink); font-family: inherit; text-align: center; appearance: textfield; -moz-appearance: textfield; font-size: 4.5rem; font-weight: 900; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
 #quickTap { width: 100%; min-height: 64px; margin-top: 10px; font-size: 1.15rem; font-weight: 600; background: var(--paper); }
 #quickTap:active { background: var(--ink); color: var(--paper); }
 #metronomeBtn { min-height: 52px; width: 100%; }
@@ -263,7 +264,7 @@ body.calibrating .tabs, body.calibrating .notation, body.calibrating .volume, bo
 #calibList .result.good { color: #1c6b3a; }
 #calibList .result.bad { color: #b3261e; }
 
-/* ---------- Configuración y editor: por ahora, solo los colores nuevos ---------- */
+/* ---------- Cuadros (Configuración, en config.css) ---------- */
 dialog::backdrop { background: rgb(12 13 16 / 0.6); }
 /* dvh: en Android, la barra del navegador no tapa el cuadro. El botón de cerrar está siempre a la vista. */
 dialog { max-height: calc(100dvh - 48px); padding-top: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -274,8 +275,6 @@ dialog { max-height: calc(100dvh - 48px); padding-top: 0; overflow-y: auto; over
 dialog h2 { font-size: 1.9rem; }
 dialog h3 { color: var(--blue); font-size: 1.1rem; }
 dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radius: 0; }
-#customList li { grid-template-columns: 2.6rem minmax(0, 1fr) auto auto 4.5rem; }
-#rightMapList li { grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 1.3fr); }
 #edGrid tbody tr[class*='group-'] th { color: var(--ink); }
 #edGrid tr.group-title th { text-transform: none; letter-spacing: 0; font-size: 1rem; }
 .beat-head .beat-number { font-size: 1.4rem; }
@@ -322,7 +321,5 @@ dialog .panel { padding: 16px 0; border-top: 1px solid var(--rule); border-radiu
   .legend .segmented { max-width: 100%; }
   .legend .segmented button { flex: 1 1 auto; padding: 6px; font-size: min(1rem, 4.4vw); }
   .cover-hand .hand-icon { height: 120px; }
-  #customList li { grid-template-columns: 2.6rem minmax(0, 0.8fr) minmax(0, 1.2fr) 4rem; }
-  #rightMapList li { grid-template-columns: 2.6rem minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
